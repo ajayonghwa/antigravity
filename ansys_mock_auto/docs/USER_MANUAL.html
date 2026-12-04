@@ -1,0 +1,1162 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ANSYS Offline Automation Mock — 인터랙티브 사용자 매뉴얼</title>
+  <style>
+    :root {
+      --bg: #f6f8fa;
+      --surface: #ffffff;
+      --surface-alt: #f0f4f8;
+      --border: #d0d7de;
+      --text: #1f2328;
+      --text-muted: #59636e;
+      --accent: #0969da;
+      --accent-soft: #ddf4ff;
+      --success: #1a7f37;
+      --success-soft: #dafbe1;
+      --warn: #9a6700;
+      --warn-soft: #fff8c5;
+      --danger: #cf222e;
+      --code-bg: #0d1117;
+      --code-text: #e6edf3;
+      --shadow: 0 2px 8px rgba(31, 35, 40, 0.06);
+      --radius: 10px;
+    }
+
+    [data-theme="dark"] {
+      --bg: #0d1117;
+      --surface: #161b22;
+      --surface-alt: #1f2630;
+      --border: #30363d;
+      --text: #e6edf3;
+      --text-muted: #8b949e;
+      --accent: #58a6ff;
+      --accent-soft: rgba(56, 139, 253, 0.16);
+      --success: #3fb950;
+      --success-soft: rgba(63, 185, 80, 0.15);
+      --warn: #d29922;
+      --warn-soft: rgba(210, 153, 34, 0.15);
+      --danger: #f85149;
+      --code-bg: #090c10;
+      --code-text: #e6edf3;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      display: flex;
+      min-height: 100vh;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 270px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      padding: 20px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand-title {
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+    }
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .theme-btn {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 5px 8px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .theme-btn:hover { border-color: var(--accent); }
+
+    .search-box input {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 13px;
+      outline: none;
+    }
+    .search-box input:focus { border-color: var(--accent); }
+
+    nav {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .nav-group {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 10px 8px 4px;
+      letter-spacing: 0.04em;
+    }
+    nav a {
+      text-decoration: none;
+      color: var(--text);
+      font-size: 13px;
+      padding: 6px 10px;
+      border-radius: 6px;
+      transition: background 0.15s, color 0.15s;
+    }
+    nav a:hover {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border);
+    }
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+    .badge.blue { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+    .badge.green { background: var(--success-soft); color: var(--success); border-color: transparent; }
+    .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+
+    /* Main Content */
+    main {
+      flex: 1;
+      max-width: 1060px;
+      padding: 32px 40px 80px;
+      margin: 0 auto;
+    }
+
+    header.hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      box-shadow: var(--shadow);
+      margin-bottom: 24px;
+    }
+    header.hero h1 {
+      margin: 0 0 8px;
+      font-size: 24px;
+      letter-spacing: -0.02em;
+    }
+    header.hero p {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+      gap: 12px;
+      margin-top: 18px;
+    }
+    .stat-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+    .stat-label { font-size: 11px; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 18px; font-weight: 800; margin-top: 2px; color: var(--accent); }
+
+    section.card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      box-shadow: var(--shadow);
+    }
+    section.card.hidden { display: none; }
+
+    h2 {
+      margin: 0 0 14px;
+      font-size: 19px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    h3 {
+      margin: 20px 0 8px;
+      font-size: 15px;
+      color: var(--accent);
+    }
+    p { margin: 8px 0; font-size: 14px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 12px 0; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid var(--border);
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: var(--surface-alt);
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* Code blocks with copy */
+    .code-wrap {
+      position: relative;
+      margin: 10px 0 14px;
+    }
+    pre {
+      margin: 0;
+      background: var(--code-bg);
+      color: var(--code-text);
+      padding: 14px 16px;
+      padding-right: 76px;
+      border-radius: 8px;
+      overflow-x: auto;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 12.5px;
+      line-height: 1.55;
+    }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.9em;
+      background: var(--surface-alt);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+    pre code { background: transparent; padding: 0; font-size: inherit; }
+
+    .copy-btn {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      border: 1px solid #30363d;
+      background: #21262d;
+      color: #c9d1d9;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+    .copy-btn:hover { background: #30363d; color: #fff; }
+    .copy-btn.copied { background: #1a7f37; border-color: #1a7f37; color: #fff; }
+
+    /* Callouts */
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-soft);
+      padding: 11px 14px;
+      border-radius: 0 8px 8px 0;
+      margin: 12px 0;
+      font-size: 13.5px;
+    }
+    .callout.warn {
+      border-left-color: var(--warn);
+      background: var(--warn-soft);
+    }
+    .callout.success {
+      border-left-color: var(--success);
+      background: var(--success-soft);
+    }
+
+    /* Feature Grid */
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+    .feature-tile {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 14px 16px;
+      text-decoration: none;
+      color: var(--text);
+      display: block;
+      transition: transform 0.12s, border-color 0.12s;
+    }
+    .feature-tile:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+    .feature-tile strong { display: block; font-size: 14px; margin-bottom: 4px; color: var(--accent); }
+    .feature-tile span { font-size: 12.5px; color: var(--text-muted); }
+
+    /* Interactive CLI Builder */
+    .builder {
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-radius: 8px;
+      padding: 16px;
+      margin: 14px 0;
+    }
+    .builder-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .field label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-muted);
+      margin-bottom: 3px;
+    }
+    .field input[type="text"],
+    .field input[type="number"],
+    .field select {
+      width: 100%;
+      padding: 6px 8px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+    }
+    .field-check {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12.5px;
+      padding-top: 18px;
+    }
+
+    /* Pipeline diagram */
+    .flow {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin: 12px 0;
+    }
+    .flow-step {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12.5px;
+      font-weight: 600;
+    }
+    .flow-arrow { color: var(--accent); font-weight: 800; }
+
+    ul { padding-left: 20px; margin: 8px 0; font-size: 14px; }
+    li { margin-bottom: 5px; }
+
+    @media (max-width: 860px) {
+      body { flex-direction: column; }
+      aside { width: 100%; height: auto; position: static; border-right: none; border-bottom: 1px solid var(--border); }
+      main { padding: 20px 16px 60px; }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="brand">
+      <div>
+        <div class="brand-title">ANSYS Mock Auto</div>
+        <div class="brand-sub">v261 (ANSYS 2026 R1) 매뉴얼</div>
+      </div>
+      <button class="theme-btn" id="themeToggle" title="테마 전환">다크</button>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="searchInput" placeholder="기능·옵션·모듈 검색 (예: inertia, sweep, USE_MOCK)" />
+    </div>
+
+    <nav>
+      <div class="nav-group">개요 & 원칙</div>
+      <a href="#overview">1. 프로젝트 한눈에 보기</a>
+      <a href="#rules">2. 필수 설계 원칙 & 단위계</a>
+
+      <div class="nav-group">바로 쓰는 CLI 기능</div>
+      <a href="#feat-inertia">3. Z-슬라이싱 관성모멘트 추출기</a>
+      <a href="#feat-beam">4. 빔+MASS21 축약 & 모드 매칭 최적화기</a>
+      <a href="#feat-decomposer">5. LLM 가이드 3D 솔리드 분할기</a>
+      <a href="#feat-knowledge">6. ANSYS v261 지식 DB & 검증기</a>
+
+      <div class="nav-group">개발자 API & 배포</div>
+      <a href="#api-toolkit">7. MockMAPDL / MockMechanical / LLM 훅</a>
+      <a href="#config-env">8. 설정(config.py) & 환경변수</a>
+      <a href="#offline-deploy">9. 오프라인 Windows 11 반입 절차</a>
+      <a href="#tests-map">10. pytest 테스트 & 디렉토리 맵</a>
+    </nav>
+
+    <div class="badge-row">
+      <span class="badge blue">mm-tonne-s-N-MPa</span>
+      <span class="badge green">ANSYS 2026 R1 (v261)</span>
+      <span class="badge warn">PolyStrata Gemma 4 26B Q4</span>
+    </div>
+  </aside>
+
+  <main>
+    <header class="hero">
+      <h1>ANSYS Offline Automation Mock — 통합 사용 설명서</h1>
+      <p>
+        인터넷이 되는 MacBook(Apple Silicon)에서 <strong>CadQuery · Gmsh · PyVista · MockMAPDL · MockMechanical</strong>로
+        자동화 로직을 사전 검증하고, <code>USE_MOCK = False</code> 전환만으로 오프라인 Windows 11 실제 ANSYS 2026 R1 + 로컬 PolyStrata(Gemma 4 26B Q4)에 바로 투입하는 툴킷입니다.
+      </p>
+      <div class="stat-grid">
+        <div class="stat-card">
+          <div class="stat-label">기준 단위계</div>
+          <div class="stat-value">mm · N · MPa</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">인덱싱된 PyMAPDL 명령</div>
+          <div class="stat-value">1,495개</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Mechanical v261 심볼</div>
+          <div class="stat-value">56,625개</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">오프라인 LLM 기본 타겟</div>
+          <div class="stat-value">Gemma 4 26B Q4</div>
+        </div>
+      </div>
+    </header>
+
+    <!-- 1. Overview -->
+    <section class="card" id="overview" data-keywords="개요 기능 요약 아키텍처 overview">
+      <h2>1. 프로젝트 한눈에 보기 — 지금 들어있는 기능들</h2>
+      <p>아래 카드를 클릭하면 해당 기능의 상세 사용법과 복붙 명령어로 바로 이동합니다.</p>
+      <div class="feature-grid">
+        <a class="feature-tile" href="#feat-inertia">
+          <strong>① Z-평면 슬라이싱 & 관성모멘트 추출기</strong>
+          <span>임의 STEP/STP를 Z 높이별로 자르고 질량·CoG·6성분 관성텐서(CoG/원점)·주축 관성모멘트 계산 + 보존법칙 자동 검증</span>
+        </a>
+        <a class="feature-tile" href="#feat-beam">
+          <strong>② ★ 3단계 멀티 파트 빔+MASS21 축약 & LLM 보조 최적화</strong>
+          <span>Stage 1(CTUBE/RECT 등 다점 스캔+러그 경고) → Stage 2(CP/RBE3/MPC184/COMBIN14 조립 + 중앙 YAML + Local LLM 편집) → Stage 3(치수 최적화)</span>
+        </a>
+        <a class="feature-tile" href="#feat-decomposer">
+          <strong>③ 범용 LLM 가이드 3D 솔리드 분할기</strong>
+          <span>복잡한 3D 모델을 Hex/Sweep 메쉬 가능한 최소 개수의 서브바디로 자동 분할 + Gmsh Conformal 메쉬 & PyMechanical 검증</span>
+        </a>
+        <a class="feature-tile" href="#feat-knowledge">
+          <strong>④ ANSYS 2026 R1 지식 DB & 문법 검증기</strong>
+          <span>SQLite FTS5 오프라인 API 검색(58,120행), 사내 팁 영구 저장, APDL/v261 Enum·오타·위상 ID 실시간 감사</span>
+        </a>
+        <a class="feature-tile" href="#api-toolkit">
+          <strong>⑤ MockMAPDL / MockMechanical & LLM 훅</strong>
+          <span>라이선스 없이 APDL/PyMechanical 스크립트 실행·감사, PyVista 3D 선택 검증 PNG, PolyStrata/Ollama 연동</span>
+        </a>
+      </div>
+    </section>
+
+    <!-- 2. Rules -->
+    <section class="card" id="rules" data-keywords="규칙 단위계 위상 ID 하드코딩 금지 GEOM_TOL mm tonne MPa">
+      <h2>2. 필수 설계 원칙 & 표준 단위계</h2>
+      <ul>
+        <li><strong>위상(Topology) ID 하드코딩 절대 금지:</strong> Face ID, Edge ID, Body ID, Node ID, Element ID를 숫자로 쓰지 않습니다. (<code>.Ids = [...]</code>, <code>NSEL,S,NODE,,1</code> 등은 자동 검증기가 즉시 차단)</li>
+        <li><strong>기하학적 조건 기반 선택:</strong> 좌표 범위(<code>x_range</code>, <code>y_range</code>, <code>z_range</code>), 법선 벡터, 바운딩 박스, <code>config.GEOM_TOL</code>(<code>1e-4 mm</code>)만 사용합니다.</li>
+        <li><strong>APDL 선택 상태 위생:</strong> <code>NSEL</code>/<code>ESEL</code> 후에는 반드시 <code>CM</code>으로 저장하거나 <code>SOLVE</code> 전에 <code>ALLSEL</code>로 복구합니다.</li>
+        <li><strong>Windows 11 이식성:</strong> 경로는 항상 <code>pathlib.Path</code>, 텍스트/스크립트 I/O는 <code>encoding="utf-8"</code>을 사용합니다.</li>
+      </ul>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>물리량</th><th>표준 단위</th><th>구조용 강재(Steel) 입력 예시</th><th>주의 (자동 경고 조건)</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>길이 / 좌표</td><td><code>mm</code></td><td><code>100.0</code></td><td>CadQuery / STEP 기본값</td></tr>
+            <tr><td>힘 (Force)</td><td><code>N</code></td><td><code>-500.0</code></td><td>—</td></tr>
+            <tr><td>탄성계수 / 응력 / 압력</td><td><code>MPa</code> (N/mm²)</td><td><code>210000.0</code></td><td>Pa(<code>&gt;1e8</code>) 또는 GPa(<code>&lt;500</code>) 입력 시 자동 경고</td></tr>
+            <tr><td>밀도 (Density)</td><td><code>tonne/mm³</code></td><td><code>7.85e-9</code> (= 7850 kg/m³)</td><td><code>&gt;1e-7</code> 입력 시 kg/m³ 혼입 경고</td></tr>
+            <tr><td>질량 / 관성모멘트</td><td><code>tonne</code> / <code>tonne·mm²</code></td><td>리포트에는 <code>kg</code>, <code>kg·mm²</code>도 병기</td><td><code>1 tonne = 1000 kg</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 3. Feature 1: Z-Slice Inertia -->
+    <section class="card" id="feat-inertia" data-keywords="z slice inertia 슬라이싱 질량 무게중심 CoG 관성모멘트 텐서 step stp run_z_slice_inertia">
+      <h2>3. 기능 ① Z-평면 슬라이싱 & 질량 / CoG / 관성모멘트 추출기</h2>
+      <p>
+        임의의 <code>.step</code> 또는 <code>.stp</code> 파일을 원하는 Z 높이(mm) 목록으로 절단하고, 전체 및 각 구간별
+        <strong>체적 · 질량 · CoG · 6성분 관성텐서(CoG 기준 & 원점 기준) · 주축 관성모멘트(Ip1~Ip3)</strong>를 계산합니다.
+        매 실행마다 질량 보존 · 가중 CoG 보존 · 원점 관성텐서 6성분 가산 보존 법칙을 자동 검증합니다.
+      </p>
+
+      <div class="builder">
+        <div class="builder-title">
+          <span>명령어 조립기 — 옵션만 입력하면 아래 명령어가 자동 완성됩니다</span>
+          <span class="badge blue">scripts/run_z_slice_inertia.py</span>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>입력 STEP/STP 경로 (비우면 내장 900mm 샘플)</label>
+            <input type="text" id="in_step" placeholder="/path/to/model.stp" />
+          </div>
+          <div class="field">
+            <label>Z 절단면 목록 (mm, 공백 구분)</label>
+            <input type="text" id="in_zplanes" value="50 150 500 700" />
+          </div>
+          <div class="field">
+            <label>밀도 프리셋 / 직접 입력 (kg/m³)</label>
+            <select id="in_density_preset">
+              <option value="7850">구조용 강재 (7850 kg/m³)</option>
+              <option value="2700">알루미늄 합금 (2700 kg/m³)</option>
+              <option value="4430">티타늄 Ti-6Al-4V (4430 kg/m³)</option>
+              <option value="custom">직접 입력</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>밀도 수치 (kg/m³)</label>
+            <input type="number" id="in_density" value="7850" step="10" />
+          </div>
+          <div class="field">
+            <label>출력 폴더</label>
+            <input type="text" id="in_output" value="output/z_slice_inertia_demo" />
+          </div>
+          <div class="field-check">
+            <input type="checkbox" id="in_nosnap" />
+            <label for="in_nosnap">3D PNG 렌더링 생략 (--no-snapshot)</label>
+          </div>
+        </div>
+        <div class="code-wrap">
+          <pre><code id="cmd_inertia">python scripts/run_z_slice_inertia.py --z-planes 50 150 500 700 --density 7850 --output output/z_slice_inertia_demo</code></pre>
+          <button class="copy-btn" data-copy-target="cmd_inertia">복사</button>
+        </div>
+      </div>
+
+      <h3>3단계 멀티 파트 파이프라인 (`scripts/run_reduced_pipeline.py`)</h3>
+      <p>
+        실제 복잡한 어셈블리는 <strong>Stage 1(부품별 CTUBE/CSOLID/RECT/HREC/ASEC 다점 스캔)</strong> →
+        <strong>Stage 2(다중 파트 조립: CP · RBE3 · MPC184 · RIGID_BEAM · COMBIN14 + 중앙 <code>tuning_variables.yaml</code>)</strong> →
+        <strong>Local LLM 자연어 편집</strong> → <strong>Stage 3(<code>enabled: true</code> 치수만 최적화 또는 <code>--eval-only</code> 수동 확인)</strong>으로 나누어 실행합니다.
+      </p>
+      <div class="code-wrap">
+        <pre><code># 2-파트 중공 원통(소형 러그 포함) + CP/COMBIN14 + Local LLM 보정 + Stage 3 전체 데모
+python scripts/run_reduced_pipeline.py demo
+
+# Stage 1 -> Stage 2 -> LLM 자연어 편집 -> Stage 3 개별 실행
+python scripts/run_reduced_pipeline.py stage1 --step vessel.stp --part-name OUTER_VESSEL --z-planes 400 --section-type CTUBE --output output/outer.reduced.json
+python scripts/run_reduced_pipeline.py stage2 --parts output/outer.reduced.json output/inner.reduced.json --connections connections.json --output output/asm
+python scripts/run_reduced_pipeline.py llm-edit --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --instruction "OUTER_VESSEL SLICE_01 외반경 상한을 165로 줄이고 내경은 튜닝 제외해줘." --live-llm
+python scripts/run_reduced_pipeline.py stage3 --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --targets solid_targets.json --output output/asm/stage3_out</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <h3>출력 파일 목록</h3>
+      <ul>
+        <li><code>slices_step/SLICE_01_Z...step</code> — 구간별 절단 STEP 파일</li>
+        <li><code>slice_inertia_report.csv</code> — Excel 호환 24개 컬럼 표 (각 구간 + <code>TOTAL</code>)</li>
+        <li><code>slice_inertia_report.json</code> — 전체 결과 및 물리 보존법칙 오차 기록</li>
+        <li><code>pymechanical_verify_slices.py</code> — ANSYS Mechanical 2026 R1 교차 검증용 <code>v261</code> 스크립트</li>
+        <li><code>z_slices_3d_check.png</code> — 구간별 색상 + 검은색 CoG 마커 3D 스냅샷</li>
+      </ul>
+
+      <div class="callout">
+        <strong>관성텐서 부호 규약 (OCCT & ANSYS 동일):</strong>
+        <code>Ixx = ∫(y²+z²)dm</code>, <code>Ixy = -∫(xy)dm</code>, <code>Ixz = -∫(xz)dm</code>, <code>Iyz = -∫(yz)dm</code>.
+        원점 기준 관성텐서는 각 슬라이스의 합이 전체 원점 관성텐서와 정확히 일치합니다(평행축 정리).
+      </div>
+    </section>
+
+    <!-- 3.5 Feature: Beam Modal Updater -->
+    <section class="card" id="feat-beam" data-keywords="beam mass21 dens=0 modal updater stick beam cerig combin14 유효질량 고유진동수 최적화 단면 튜닝 run_beam_modal_updater">
+      <h2>4. 기능 ② ★ 3D 솔리드 → DENS=0 빔 + MASS21 축약 & 모드 매칭 최적화기</h2>
+      <p>
+        오프라인 PC의 3D 솔리드 모드해석에서 얻은 <strong>주요 모드(고유진동수 + 방향별 유효질량비)</strong>를 입력하면,
+        <strong>재료 물성(E, ν)과 질량/관성(<code>MASS21</code>)을 고정</strong>한 채 <strong>빔 단면 강성(<code>Iyy, Izz, J, A</code>)만 자동 최적화</strong>해
+        주요 모드를 일치시키고 검증된 ANSYS APDL(<code>.inp</code>) 스크립트를 생성합니다.
+      </p>
+
+      <div class="flow">
+        <div class="flow-step">1. STEP Z-슬라이싱<br/><small>질량·CoG·관성 + 초기 단면</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">2. Stick Beam 조립<br/><small>DENS=0 + MASS21 + CERIG</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">3. Hungarian 매칭<br/><small>Mode Switching 방어</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">4. 단면 강성 최적화<br/><small>Powell → L-BFGS-B</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">5. APDL 검증 출력<br/><small>BEAM188/MASS21/MODAL</small></div>
+      </div>
+
+      <div class="builder">
+        <div class="builder-title">
+          <span>명령어 조립기 — 빔 축약 모델 생성 & 단면 강성 최적화</span>
+          <span class="badge blue">scripts/run_beam_modal_updater.py</span>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>입력 STEP/STP 경로 (비우면 내장 900mm 타워)</label>
+            <input type="text" id="bm_step" placeholder="/path/to/model.stp" />
+          </div>
+          <div class="field">
+            <label>Z 절단면 목록 (mm, 공백 구분)</label>
+            <input type="text" id="bm_zplanes" value="50 150 500 700" />
+          </div>
+          <div class="field">
+            <label>타겟 주요모드 JSON (비우면 데모 자동 생성)</label>
+            <input type="text" id="bm_targets" placeholder="/path/to/target_modes.json" />
+          </div>
+          <div class="field">
+            <label>탄성계수 E (MPa) / 밀도 (kg/m³)</label>
+            <input type="text" id="bm_mat" value="210000 7850" />
+          </div>
+          <div class="field">
+            <label>출력 폴더</label>
+            <input type="text" id="bm_output" value="output/beam_modal_updater_demo" />
+          </div>
+          <div class="field-check">
+            <input type="checkbox" id="bm_usedens" />
+            <label for="bm_usedens">빔 자체 밀도 포함 (--use-beam-density, 기본은 DENS=0)</label>
+          </div>
+        </div>
+        <div class="code-wrap">
+          <pre><code id="cmd_beam">python scripts/run_beam_modal_updater.py --z-planes 50 150 500 700 --youngs-modulus 210000 --density 7850 --output output/beam_modal_updater_demo</code></pre>
+          <button class="copy-btn" data-copy-target="cmd_beam">복사</button>
+        </div>
+      </div>
+
+      <h3>3단계 멀티 파트 파이프라인 (`scripts/run_reduced_pipeline.py`)</h3>
+      <p>
+        실제 복잡한 어셈블리는 <strong>Stage 1(부품별 CTUBE/CSOLID/RECT/HREC/ASEC 다점 스캔)</strong> →
+        <strong>Stage 2(다중 파트 조립: CP · RBE3 · MPC184 · RIGID_BEAM · COMBIN14 + 중앙 <code>tuning_variables.yaml</code>)</strong> →
+        <strong>Local LLM 자연어 편집</strong> → <strong>Stage 3(<code>enabled: true</code> 치수만 최적화 또는 <code>--eval-only</code> 수동 확인)</strong>으로 나누어 실행합니다.
+      </p>
+      <div class="code-wrap">
+        <pre><code># 2-파트 중공 원통(소형 러그 포함) + CP/COMBIN14 + Local LLM 보정 + Stage 3 전체 데모
+python scripts/run_reduced_pipeline.py demo
+
+# Stage 1 -> Stage 2 -> LLM 자연어 편집 -> Stage 3 개별 실행
+python scripts/run_reduced_pipeline.py stage1 --step vessel.stp --part-name OUTER_VESSEL --z-planes 400 --section-type CTUBE --output output/outer.reduced.json
+python scripts/run_reduced_pipeline.py stage2 --parts output/outer.reduced.json output/inner.reduced.json --connections connections.json --output output/asm
+python scripts/run_reduced_pipeline.py llm-edit --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --instruction "OUTER_VESSEL SLICE_01 외반경 상한을 165로 줄이고 내경은 튜닝 제외해줘." --live-llm
+python scripts/run_reduced_pipeline.py stage3 --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --targets solid_targets.json --output output/asm/stage3_out</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <h3>출력 파일 목록</h3>
+      <ul>
+        <li><code>reduced_beam_modal.inp</code> — <code>BEAM188</code> + <code>SECTYPE ASEC</code> + <code>MP,DENS,1,0.0</code> + <code>MASS21</code>(<code>LOCAL</code>/<code>NROTAT</code> 주축 정렬) + <code>CERIG</code> + <code>ANTYPE,MODAL</code> 검증 완료 APDL</li>
+        <li><code>beam_optimization_report.csv</code> / <code>.json</code> — 최적화 전/후 주요모드별 주파수 오차%, 방향별 유효질량비, 구간별 단면 스케일 팩터</li>
+        <li><code>beam_stick_3d_check.png</code> — 원본 3D 솔리드 실루엣 + 빔 스파인 + <code>MASS21</code> CoG 구체 + <code>CERIG</code> 오프셋 링크 3D 확인 이미지</li>
+      </ul>
+    </section>
+
+    <!-- 5. Feature: Solid Decomposer -->
+    <section class="card" id="feat-decomposer" data-keywords="decomposer 분할 sweep hex multizone llm gemma polystrata run_solid_decomposer 구멍 오목 모서리">
+      <h2>5. 기능 ③ 범용 LLM 가이드 3D 솔리드 자동 분할기 (Hex / Sweep용)</h2>
+      <p>
+        단차, 측면 보스, 직교하는 다축 구멍 등이 섞여 있어 한 번에 Hex/Sweep 메쉬가 불가능한 3D STEP 모델을
+        <strong>특정 형상 하드코딩 없이</strong> 분석하여, <strong>최소 개수의 100% Sweepable 서브바디</strong>로 자동 분할합니다.
+      </p>
+
+      <div class="flow">
+        <div class="flow-step">1. B-Rep 특징 추출<br/><small>구멍 · 오목 모서리</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">2. What-If 후보 평가<br/><small>구멍 손상/슬리버 필터링 + 최소 분할 예측</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">3. LLM 선택<br/><small>P01..Pk 또는 STOP</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">4. 결정론적 절단 & 롤백<br/><small>체적 보존 검증</small></div>
+        <span class="flow-arrow">→</span>
+        <div class="flow-step">5. 최종 검증<br/><small>Gmsh Conformal + v261</small></div>
+      </div>
+
+      <div class="builder">
+        <div class="builder-title">
+          <span>명령어 조립기 — 솔리드 자동 분할 실행</span>
+          <span class="badge blue">scripts/run_solid_decomposer.py</span>
+        </div>
+        <div class="form-grid">
+          <div class="field">
+            <label>입력 STEP/STP 경로 (비우면 내장 복합 파트)</label>
+            <input type="text" id="dc_step" placeholder="/path/to/complex_part.stp" />
+          </div>
+          <div class="field">
+            <label>출력 폴더</label>
+            <input type="text" id="dc_output" value="output/solid_decomposer_demo" />
+          </div>
+          <div class="field">
+            <label>최대 절단 횟수 (--max-cuts)</label>
+            <input type="number" id="dc_maxcuts" value="10" min="1" max="50" />
+          </div>
+          <div class="field">
+            <label>슬리버 최소 두께 mm (--min-thickness)</label>
+            <input type="number" id="dc_minthick" value="3.0" step="0.5" min="0.5" />
+          </div>
+          <div class="field-check">
+            <input type="checkbox" id="dc_livellm" />
+            <label for="dc_livellm">실제 로컬 PolyStrata Gemma 4 26B Q4 사용 (--live-llm)</label>
+          </div>
+        </div>
+        <div class="code-wrap">
+          <pre><code id="cmd_decomp">python scripts/run_solid_decomposer.py --output output/solid_decomposer_demo --max-cuts 10 --min-thickness 3.0</code></pre>
+          <button class="copy-btn" data-copy-target="cmd_decomp">복사</button>
+        </div>
+      </div>
+
+      <h3>3단계 멀티 파트 파이프라인 (`scripts/run_reduced_pipeline.py`)</h3>
+      <p>
+        실제 복잡한 어셈블리는 <strong>Stage 1(부품별 CTUBE/CSOLID/RECT/HREC/ASEC 다점 스캔)</strong> →
+        <strong>Stage 2(다중 파트 조립: CP · RBE3 · MPC184 · RIGID_BEAM · COMBIN14 + 중앙 <code>tuning_variables.yaml</code>)</strong> →
+        <strong>Local LLM 자연어 편집</strong> → <strong>Stage 3(<code>enabled: true</code> 치수만 최적화 또는 <code>--eval-only</code> 수동 확인)</strong>으로 나누어 실행합니다.
+      </p>
+      <div class="code-wrap">
+        <pre><code># 2-파트 중공 원통(소형 러그 포함) + CP/COMBIN14 + Local LLM 보정 + Stage 3 전체 데모
+python scripts/run_reduced_pipeline.py demo
+
+# Stage 1 -> Stage 2 -> LLM 자연어 편집 -> Stage 3 개별 실행
+python scripts/run_reduced_pipeline.py stage1 --step vessel.stp --part-name OUTER_VESSEL --z-planes 400 --section-type CTUBE --output output/outer.reduced.json
+python scripts/run_reduced_pipeline.py stage2 --parts output/outer.reduced.json output/inner.reduced.json --connections connections.json --output output/asm
+python scripts/run_reduced_pipeline.py llm-edit --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --instruction "OUTER_VESSEL SLICE_01 외반경 상한을 165로 줄이고 내경은 튜닝 제외해줘." --live-llm
+python scripts/run_reduced_pipeline.py stage3 --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --targets solid_targets.json --output output/asm/stage3_out</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <h3>출력 파일 목록</h3>
+      <ul>
+        <li><code>sub_bodies_step/SUB_01.step ...</code> — 분할된 각 서브바디 STEP 파일</li>
+        <li><code>decomposition_trace.json</code> — LLM이 매 스텝 어떤 평면을 왜 골랐는지 기록한 감사 로그</li>
+        <li><code>pymechanical_decomposed_import.py</code> — ANSYS 2026 R1에서 전체 서브바디를 불러와 <code>MultiZone</code> 메쉬를 거는 스크립트</li>
+        <li><code>decomposition_3d_check.png</code> — 서브바디별 색상과 <code>[SWEEP:Z]</code>/<code>[SWEEP:Y]</code> 상태 배지가 표시된 3D 이미지</li>
+      </ul>
+    </section>
+
+    <!-- 5. Feature 3: Knowledge DB & Validators -->
+    <section class="card" id="feat-knowledge" data-keywords="knowledge sqlite fts5 db validator v261 mapdl mechanical rag 검색 노트">
+      <h2>5. 기능 ③ ANSYS 2026 R1 (v261) 지식 DB & 실시간 검증기</h2>
+      <p>
+        <code>data/ansys_knowledge_v261.sqlite</code>는 설치된 공식 <code>ansys-mapdl-core</code>(1,495개 명령)와
+        <code>ansys.mechanical.stubs.v261</code>(56,625개 심볼)을 인덱싱한 <strong>단일 오프라인 FTS5 검색 DB (~56 MB)</strong>입니다.
+      </p>
+
+      <div class="code-wrap">
+        <pre><code># 1) SQLite 지식 DB 재빌드 (Python 표준 sqlite3만 사용)
+python -m src.knowledge.db_builder</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <div class="code-wrap">
+        <pre><code>from src.knowledge import AnsysKnowledgeBase
+
+kb = AnsysKnowledgeBase()  # data/ansys_knowledge_v261.sqlite 자동 로드
+
+# 전문 검색 (BM25 랭킹)
+hits = kb.search("FixedSupport Location", source="mechanical", limit=5)
+
+# MAPDL 명령 시그니처 조회 & Mechanical v261 Enum 존재 확인
+info = kb.get_mapdl_command("NSEL")
+ok = kb.has_mechanical_member("GeometryDefineByType", "Worksheet")
+
+# 사내 오프라인 트러블슈팅 팁 영구 저장 (FTS5 자동 색인)
+kb.add_custom_note(
+    category="offline_tip",
+    title="2026R1 License Timeout",
+    content="Windows 11 사내망에서는 ANSYSLMD_LICENSE_FILE 포트 확인 필요.",
+    tags="license,windows11,2026r1",
+)
+
+# 로컬 LLM 프롬프트에 넣을 소량 RAG 컨텍스트 추출
+rag_ctx = kb.format_context_for_llm("NSEL selects nodes", source="mapdl", limit=4)</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <div class="callout success">
+        <strong>실시간 자동 검증 범위:</strong>
+        <code>MockMAPDL</code>은 APDL 오타, 인자 개수 초과, 잘못된 단위(Pa/GPa/kg·m⁻³), 빈 선택, 선택 누수, 하드코딩된 노드 ID를 잡아냅니다.
+        <code>MockMechanical</code>은 Python 문법 오류(AST), 잘못된 <code>v261</code> Enum/메서드 오타, <code>.Ids</code> 하드코딩을 즉시 차단합니다.
+      </div>
+    </section>
+
+    <!-- 6. Core Toolkit API -->
+    <section class="card" id="api-toolkit" data-keywords="api mock_mapdl mock_mechanical mesher slicer inspector pyvista llm_hooks fallback">
+      <h2>6. 코어 Mock 엔진 & 범용 툴킷 Python API</h2>
+
+      <h3>6.1 MockMAPDL + Gmsh + PyVista 3D 검증 패턴</h3>
+      <div class="code-wrap">
+        <pre><code>import cadquery as cq
+from src.geometry import slice_solid_equal_z, mesh_cadquery_shapes
+from src.mock_ansys import create_mapdl, select_nodes_by_z
+from src.visualization import render_selection_snapshot
+
+box = cq.Workplane("XY").box(100.0, 50.0, 40.0, centered=(True, True, False))
+slices = slice_solid_equal_z(box, num_slices=2)
+mesh = mesh_cadquery_shapes(slices, mesh_size_min=5.0, mesh_size_max=10.0, conformal=True)
+
+mapdl = create_mapdl()       # USE_MOCK=False 시 자동으로 실제 PyMAPDL 실행
+mapdl.load_mesh(mesh)
+mapdl.prep7()
+mapdl.et(1, "SOLID187")
+mapdl.mp("EX", 1, 210000.0)  # MPa
+mapdl.mp("PRXY", 1, 0.3)
+mapdl.mp("DENS", 1, 7.85e-9) # tonne/mm^3
+
+select_nodes_by_z(mapdl, 0.0, 0.0, component_name="BASE_FIX")
+select_nodes_by_z(mapdl, 40.0, 40.0, component_name="TOP_LOAD")
+
+mapdl.solu()
+mapdl.cmsel("S", "BASE_FIX"); mapdl.d("ALL", "ALL", 0.0)
+mapdl.cmsel("S", "TOP_LOAD"); mapdl.sf("ALL", "PRES", 5.0)
+mapdl.allsel()
+mapdl.solve(); mapdl.finish()
+
+print(mapdl.validate().summary())
+mapdl.export_apdl_script("output/job.inp")
+render_selection_snapshot(mapdl, "output/selection_check.png")</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <h3>6.2 MockMechanical (PyMechanical 2026 R1 우선) 패턴</h3>
+      <div class="code-wrap">
+        <pre><code>from src.mock_ansys import create_mechanical
+
+mech = create_mechanical()
+mech.import_geometry("model.step", mesh_data=mesh)  # Gmsh 메쉬 바인딩 -> 실제 절점 매칭 검증
+mech.create_named_selection("BOTTOM_FIX", z_range=(0.0, 0.0))
+mech.create_named_selection("TOP_LOAD", z_range=(40.0, 40.0))
+mech.set_mesh_size(6.0, method="Tetrahedrons")
+mech.add_material("Structural Steel", youngs_modulus_mpa=210000.0, poissons_ratio=0.3)
+mech.add_fixed_support("BOTTOM_FIX")
+mech.add_force("TOP_LOAD", vector_n=(0.0, 0.0, -500.0))
+mech.solve()
+
+print(mech.validate().summary())
+mech.export_script_log("output/pymechanical_workflow.py")</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <h3>6.3 오프라인 로컬 LLM 훅 (PolyStrata / Ollama)</h3>
+      <div class="code-wrap">
+        <pre><code>from src.llm_hooks import GeometryDecisionRequest, create_llm_hook
+
+llm = create_llm_hook()  # USE_MOCK=True -> MockLLMHook | False -> PolyStrataLLMHook
+res = llm.decide(
+    GeometryDecisionRequest(
+        task="choose_mesh_strategy",
+        geometry_summary={"thin_wall_mm": 0.8},
+        candidate_actions=["SWEEP_HEX", "TET_REFINED"],
+    )
+)
+print(res.selected_action, res.rationale)</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+    </section>
+
+    <!-- 7. Config & Env -->
+    <section class="card" id="config-env" data-keywords="config 환경변수 USE_MOCK POLYSTRATA OLLAMA GEOM_TOL PYVISTA_OFF_SCREEN">
+      <h2>7. 환경 설정 (config.py) & 환경변수 총정리</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>config.py 상수</th><th>환경변수</th><th>기본값</th><th>역할</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>USE_MOCK</code></td><td><code>ANSYS_USE_MOCK</code></td><td><code>True</code></td><td>전체 기본 스위치 (<code>false</code> 설정 시 ANSYS + LLM 모두 실전 연결)</td></tr>
+            <tr><td><code>USE_MOCK_ANSYS</code></td><td><code>ANSYS_USE_MOCK_ANSYS</code></td><td><code>None</code></td><td><strong>ANSYS 전용 독립 스위치</strong> (미지정 시 <code>USE_MOCK</code> 상속)</td></tr>
+            <tr><td><code>USE_MOCK_LLM</code></td><td><code>ANSYS_USE_MOCK_LLM</code></td><td><code>None</code></td><td><strong>PolyStrata LLM 전용 독립 스위치</strong> (미지정 시 <code>USE_MOCK</code> 상속)</td></tr>
+            <tr><td><code>UNIT_SYSTEM</code></td><td>—</td><td><code>"mm-tonne-s-N-MPa"</code></td><td>전체 파이프라인 표준 단위계</td></tr>
+            <tr><td><code>GEOM_TOL</code></td><td>—</td><td><code>1e-4</code></td><td>기하학적 선택 기본 공차 (mm)</td></tr>
+            <tr><td><code>ANSYS_VERSION</code> / <code>ANSYS_STUB_VERSION</code></td><td>—</td><td><code>"2026R1"</code> / <code>"v261"</code></td><td>대상 ANSYS 및 Mechanical 스텁 버전</td></tr>
+            <tr><td><code>LLM_PROVIDER</code></td><td><code>ANSYS_LLM_PROVIDER</code></td><td><code>"polystrata"</code></td><td><code>"polystrata"</code>(기본) 또는 <code>"ollama"</code></td></tr>
+            <tr><td><code>POLYSTRATA_BASE_URL</code></td><td><code>POLYSTRATA_BASE_URL</code></td><td><code>http://127.0.0.1:8080/v1</code></td><td>PolyStrata OpenAI 호환 API 주소</td></tr>
+            <tr><td><code>POLYSTRATA_MODEL</code></td><td><code>POLYSTRATA_MODEL</code></td><td><code>"gemma4-26b-q4"</code></td><td>오프라인 4-bit 양자화 모델 ID</td></tr>
+            <tr><td><code>OLLAMA_BASE_URL</code> / <code>OLLAMA_MODEL</code></td><td>동일</td><td><code>127.0.0.1:11434</code> / <code>qwen2.5-coder:14b</code></td><td>선택형 Ollama 백엔드</td></tr>
+            <tr><td>—</td><td><code>PYVISTA_OFF_SCREEN</code></td><td><code>"true"</code></td><td>헤드리스 테스트/스크립트 실행 시 GUI 멈춤 방지</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 8. Offline Windows 11 Deployment -->
+    <section class="card" id="offline-deploy" data-keywords="오프라인 윈도우 반입 windows 11 powershell USE_MOCK polystrata 배포 step 0 1 2 3 4 5 6 작업 순서">
+      <h2>8. 오프라인 Windows 11 사내 PC 반입 & 실전 작업 순서 (Step 0 ~ Step 6)</h2>
+      <p>
+        폴더 전체(<code>config.py</code>, <code>src/</code>, <code>scripts/</code>, <code>data/ansys_knowledge_v261.sqlite</code>, <code>docs/</code>, <code>tests/</code>)를
+        사내 Windows 11 PC(예: <code>C:\work\ansys_mock_auto</code>)에 복사한 뒤 아래 순서대로 작업합니다.
+      </p>
+      <ol>
+        <li><strong>Step 0 (최초 1회 확인):</strong> PowerShell에서 <code>python -c "import cadquery, numpy, scipy; print('OK')"</code> 확인 및 PolyStrata 환경변수 지정. <em>(채팅으로 사용법을 물어볼 때는 <code>docs/LOCAL_LLM_PROMPT.md</code>를 PolyStrata에 붙여넣으세요.)</em></li>
+        <li><strong>Step 1 (CAD & 솔리드 타겟 준비):</strong> 빔으로 바꿀 부품들을 파트별 <code>.stp</code>(mm)로 저장하고, 기존 3D 솔리드 모드해석의 주요 모드(주파수, X/Y/Z 유효질량비)를 <code>work\target_modes.json</code>에 기록.</li>
+        <li><strong>Step 2 (Stage 1):</strong> 부품마다 <code>run_reduced_pipeline.py stage1</code>을 실행해 <code>&lt;part&gt;.reduced.json</code> 생성 및 소형 러그 이상치 경고 확인.</li>
+        <li><strong>Step 3 (Stage 2):</strong> <code>work\connections.json</code>에 파트 간 연결(<code>CP/RBE3/MPC184/RIGID_BEAM/COMBIN14</code>)과 경계조건을 적어 <code>stage2</code> 실행 → 중앙 <code>tuning_variables.yaml</code> 생성.</li>
+        <li><strong>Step 4 (튜닝 시트 다듬기):</strong> <code>tuning_variables.yaml</code>에서 <code>bounds</code>/<code>enabled: false</code>를 메모장으로 직접 고치거나 <code>llm-edit --live-llm</code>으로 자연어 수정.</li>
+        <li><strong>Step 5 (Stage 3):</strong> 수동 확인은 <code>stage3 --eval-only</code>, 자동 최적화는 <code>stage3</code> 실행 → <code>assembly_optimization_report.csv</code> + <code>reduced_assembly_modal.inp</code> 생성.</li>
+        <li><strong>Step 6 (ANSYS 투입):</strong> <code>reduced_assembly_modal.inp</code>를 ANSYS MAPDL에서 <code>/INPUT,reduced_assembly_modal,inp</code>로 실행(또는 <code>stage3 --live-ansys</code>)해 실제 ANSYS 결과 최종 확인.</li>
+      </ol>
+      <div class="code-wrap">
+        <pre><code># Windows 11 PowerShell — 오프라인 사내 PC 실전 작업 명령어 모음
+cd C:\work\ansys_mock_auto
+python -c "import cadquery, numpy, scipy; print('OK')"
+$env:POLYSTRATA_BASE_URL = "http://127.0.0.1:8080/v1"
+$env:POLYSTRATA_MODEL = "gemma4-26b-q4"
+
+# Step 2 (Stage 1): 파트별 추출
+python scripts\run_reduced_pipeline.py stage1 --step cad\outer.stp --part-name OUTER_VESSEL --z-planes 400 --section-type CTUBE --output work\parts\outer.reduced.json
+python scripts\run_reduced_pipeline.py stage1 --step cad\inner.stp --part-name INNER_BARREL --z-planes 400 --section-type CTUBE --output work\parts\inner.reduced.json
+
+# Step 3 (Stage 2): 조립 + tuning_variables.yaml 생성
+python scripts\run_reduced_pipeline.py stage2 --parts work\parts\outer.reduced.json work\parts\inner.reduced.json --name MY_ASM --connections work\connections.json --output work\asm --no-snapshot
+
+# Step 4 (선택): Local LLM 자연어 보정
+python scripts\run_reduced_pipeline.py llm-edit --assembly work\asm\assembly.reduced.json --tuning-sheet work\asm\tuning_variables.yaml --instruction "OUTER_VESSEL SLICE_01 외반경 상한을 165로 줄이고 내경은 튜닝 제외해줘." --live-llm
+
+# Step 5 (Stage 3): 자동 최적화 -> reduced_assembly_modal.inp 생성 (수동 확인은 --eval-only 추가)
+python scripts\run_reduced_pipeline.py stage3 --assembly work\asm\assembly.reduced.json --tuning-sheet work\asm\tuning_variables.yaml --targets work\target_modes.json --output work\stage3 --no-snapshot</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+      <div class="callout warn">
+        <strong>반입 후 확인 포인트:</strong> 사내 PC에 <code>pyvista</code>/<code>gmsh</code>가 없어도 <code>--no-snapshot</code>을 붙이면 100% 동작합니다. 실제 PyMAPDL 경로 자동 탐지가 안 될 경우에만 <code>config.py</code>의 <code>MAPDL_EXEC_PATH</code>를 지정하세요.
+      </div>
+    </section>
+
+    <!-- 9. Tests & Directory Map -->
+    <section class="card" id="tests-map" data-keywords="pytest 테스트 디렉토리 구조 파일 맵">
+      <h2>9. 테스트 실행 가이드 (pytest) & 디렉토리 맵</h2>
+      <div class="code-wrap">
+        <pre><code>PYVISTA_OFF_SCREEN=true pytest -v</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>테스트 파일</th><th>핵심 검증 항목</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>tests/test_smoke.py</code></td><td>CadQuery 균등 슬라이싱, MockMAPDL 상태, MockMechanical 위상 ID 차단, LLM 훅 & <code>&lt;thought&gt;</code> JSON 파서</td></tr>
+            <tr><td><code>tests/test_toolkit_e2e.py</code></td><td>CadQuery→Gmsh Conformal→MockMAPDL→PyVista PNG E2E, Pa 혼입·선택 누수 감지, MockMechanical E2E</td></tr>
+            <tr><td><code>tests/test_knowledge_and_validators.py</code></td><td>SQLite FTS5 빌드/검색/노트, PyMAPDL 1,495개 동적 프록시, Mechanical v261 AST/Enum 검증</td></tr>
+            <tr><td><code>tests/test_z_slice_inertia.py</code></td><td>오프셋 박스 해석해 대조, 900mm 비대칭 타워 Z=[50,150,500,700] 보존법칙 검증, .stp & 알루미늄 밀도</td></tr>
+            <tr><td><code>tests/test_beam_modal_updater.py</code></td><td>외팔보 4축 해석해 & 유효질량 합 1.0 보존, DENS=0 질량 불변, Mode Switching 최적화 + APDL/COMBIN14 검증</td></tr>
+            <tr><td><code>tests/test_staged_assembly_pipeline.py</code></td><td>독립 스위치, CTUBE 다점 스캔+러그 경고, 2-파트 조립(CP/RBE3/MPC184/RIGID_BEAM/COMBIN14), YAML, Local LLM 패치, Stage 3 검증</td></tr>
+            <tr><td><code>tests/test_solid_decomposer.py</code></td><td>단일 홀 판재(0회 절단), 복합 파트(2회 절단→3바디 100% Sweepable + Conformal 메쉬 + v261 통과), STOP 준수</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>핵심 파일 지도</h3>
+      <div class="code-wrap">
+        <pre><code>ansys_mock_auto/
+├── config.py                               # USE_MOCK, 단위계, ANSYS/PolyStrata 설정
+├── docs/
+│   ├── USER_MANUAL.md                      # AI & 개발자 공용 마스터 매뉴얼
+│   └── USER_MANUAL.html                    # 브라우저용 오프라인 인터랙티브 가이드 (현재 파일)
+├── data/ansys_knowledge_v261.sqlite        # ANSYS 2026 R1 FTS5 지식 DB (58,120행)
+├── scripts/
+│   ├── run_z_slice_inertia.py              # [CLI] Z-슬라이싱 관성모멘트 추출기
+│   └── run_solid_decomposer.py             # [CLI] LLM 가이드 3D 솔리드 자동 분할기
+└── src/
+    ├── geometry/        (slicer.py, mesher.py)
+    ├── decomposer/      (geometry_ops.py, evaluator.py, extractor.py, planner.py)
+    ├── workflows/       (z_slice_inertia.py)
+    ├── mock_ansys/      (factory.py, mock_mapdl.py, mock_mechanical.py, validation.py)
+    ├── knowledge/       (db_builder.py, search.py, validators.py)
+    ├── llm_hooks/       (fallback.py)
+    └── visualization/   (inspector.py)</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // 1. Theme toggle
+    const themeToggle = document.getElementById("themeToggle");
+    const savedTheme = localStorage.getItem("ansys_manual_theme");
+    if (savedTheme === "dark") {
+      document.documentElement.setAttribute("data-theme", "dark");
+      themeToggle.textContent = "라이트";
+    }
+    themeToggle.addEventListener("click", () => {
+      const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+      if (isDark) {
+        document.documentElement.removeAttribute("data-theme");
+        localStorage.setItem("ansys_manual_theme", "light");
+        themeToggle.textContent = "다크";
+      } else {
+        document.documentElement.setAttribute("data-theme", "dark");
+        localStorage.setItem("ansys_manual_theme", "dark");
+        themeToggle.textContent = "라이트";
+      }
+    });
+
+    // 2. Live section search filter
+    const searchInput = document.getElementById("searchInput");
+    const sections = Array.from(document.querySelectorAll("section.card"));
+    searchInput.addEventListener("input", () => {
+      const q = searchInput.value.trim().toLowerCase();
+      sections.forEach((sec) => {
+        if (!q) {
+          sec.classList.remove("hidden");
+          return;
+        }
+        const text = (sec.innerText + " " + (sec.dataset.keywords || "")).toLowerCase();
+        sec.classList.toggle("hidden", !text.includes(q));
+      });
+    });
+
+    // 3. Copy buttons
+    document.querySelectorAll(".copy-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const targetId = btn.dataset.copyTarget;
+        const codeEl = targetId
+          ? document.getElementById(targetId)
+          : btn.parentElement.querySelector("code");
+        if (!codeEl) return;
+        const text = codeEl.textContent;
+        try {
+          await navigator.clipboard.writeText(text);
+        } catch {
+          const ta = document.createElement("textarea");
+          ta.value = text;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand("copy");
+          document.body.removeChild(ta);
+        }
+        const prev = btn.textContent;
+        btn.textContent = "복사됨!";
+        btn.classList.add("copied");
+        setTimeout(() => {
+          btn.textContent = prev;
+          btn.classList.remove("copied");
+        }, 1200);
+      });
+    });
+
+    // 4. Interactive CLI Builder: Z-Slice Inertia
+    const inStep = document.getElementById("in_step");
+    const inZ = document.getElementById("in_zplanes");
+    const inPreset = document.getElementById("in_density_preset");
+    const inDensity = document.getElementById("in_density");
+    const inOut = document.getElementById("in_output");
+    const inNoSnap = document.getElementById("in_nosnap");
+    const cmdInertia = document.getElementById("cmd_inertia");
+
+    function updateInertiaCmd() {
+      const parts = ["python scripts/run_z_slice_inertia.py"];
+      if (inStep.value.trim()) parts.push(`--step "${inStep.value.trim()}"`);
+      if (inZ.value.trim()) parts.push(`--z-planes ${inZ.value.trim()}`);
+      if (inDensity.value.trim()) parts.push(`--density ${inDensity.value.trim()}`);
+      if (inOut.value.trim()) parts.push(`--output "${inOut.value.trim()}"`);
+      if (inNoSnap.checked) parts.push("--no-snapshot");
+      cmdInertia.textContent = parts.join(" ");
+    }
+    inPreset.addEventListener("change", () => {
+      if (inPreset.value !== "custom") {
+        inDensity.value = inPreset.value;
+        updateInertiaCmd();
+      }
+    });
+    inDensity.addEventListener("input", () => {
+      inPreset.value = "custom";
+      updateInertiaCmd();
+    });
+    [inStep, inZ, inOut, inNoSnap].forEach((el) => el.addEventListener("input", updateInertiaCmd));
+    inNoSnap.addEventListener("change", updateInertiaCmd);
+    updateInertiaCmd();
+
+    // 5. Interactive CLI Builder: Beam Modal Updater
+    const bmStep = document.getElementById("bm_step");
+    const bmZ = document.getElementById("bm_zplanes");
+    const bmTargets = document.getElementById("bm_targets");
+    const bmMat = document.getElementById("bm_mat");
+    const bmOut = document.getElementById("bm_output");
+    const bmUseDens = document.getElementById("bm_usedens");
+    const cmdBeam = document.getElementById("cmd_beam");
+
+    function updateBeamCmd() {
+      const parts = ["python scripts/run_beam_modal_updater.py"];
+      if (bmStep.value.trim()) parts.push(`--step "${bmStep.value.trim()}"`);
+      if (bmZ.value.trim()) parts.push(`--z-planes ${bmZ.value.trim()}`);
+      if (bmTargets.value.trim()) parts.push(`--targets "${bmTargets.value.trim()}"`);
+      const matTokens = bmMat.value.trim().split(/\s+/);
+      if (matTokens[0]) parts.push(`--youngs-modulus ${matTokens[0]}`);
+      if (matTokens[1]) parts.push(`--density ${matTokens[1]}`);
+      if (bmOut.value.trim()) parts.push(`--output "${bmOut.value.trim()}"`);
+      if (bmUseDens.checked) parts.push("--use-beam-density");
+      cmdBeam.textContent = parts.join(" ");
+    }
+    [bmStep, bmZ, bmTargets, bmMat, bmOut, bmUseDens].forEach((el) => {
+      el.addEventListener("input", updateBeamCmd);
+      el.addEventListener("change", updateBeamCmd);
+    });
+    updateBeamCmd();
+
+    // 6. Interactive CLI Builder: Solid Decomposer
+    const dcStep = document.getElementById("dc_step");
+    const dcOut = document.getElementById("dc_output");
+    const dcMax = document.getElementById("dc_maxcuts");
+    const dcThick = document.getElementById("dc_minthick");
+    const dcLive = document.getElementById("dc_livellm");
+    const cmdDecomp = document.getElementById("cmd_decomp");
+
+    function updateDecompCmd() {
+      const parts = ["python scripts/run_solid_decomposer.py"];
+      if (dcStep.value.trim()) parts.push(`--step "${dcStep.value.trim()}"`);
+      if (dcOut.value.trim()) parts.push(`--output "${dcOut.value.trim()}"`);
+      if (dcMax.value.trim()) parts.push(`--max-cuts ${dcMax.value.trim()}`);
+      if (dcThick.value.trim()) parts.push(`--min-thickness ${dcThick.value.trim()}`);
+      if (dcLive.checked) parts.push("--live-llm");
+      cmdDecomp.textContent = parts.join(" ");
+    }
+    [dcStep, dcOut, dcMax, dcThick, dcLive].forEach((el) => el.addEventListener("input", updateDecompCmd));
+    dcLive.addEventListener("change", updateDecompCmd);
+    updateDecompCmd();
+  </script>
+</body>
+</html>

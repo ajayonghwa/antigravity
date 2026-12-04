@@ -1,0 +1,51 @@
+# Python / environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+.conda/
+*.egg-info/
+dist/
+build/
+
+# Testing & tooling
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# CAD / Mesh / ANSYS temporary & generated artifacts
+*.step
+*.stp
+*.iges
+*.igs
+*.brep
+*.cdb
+*.db
+*.dbb
+*.rst
+*.rth
+*.emat
+*.esav
+*.full
+*.err
+*.out
+*.log
+*.mac
+*.inp
+*.msh
+*.vtk
+*.vtu
+*.stl
+*.sqlite
+*.sqlite-journal
+output/
+
+# OS & IDE
+.DS_Store
+.vscode/
+.idea/
+.env
