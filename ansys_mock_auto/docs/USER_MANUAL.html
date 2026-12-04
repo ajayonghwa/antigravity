@@ -598,6 +598,27 @@ python scripts/run_reduced_pipeline.py stage3 --assembly output/asm/assembly.red
         <button class="copy-btn">복사</button>
       </div>
 
+      <h3>6종 Contact · Pilot Node · RBE3 APDL 생성기 (`scripts/run_contact_builder.py`)</h3>
+      <p>
+        빔–빔, 빔–쉘, 빔–솔리드, 쉘–쉘, 쉘–솔리드, 솔리드–솔리드 6종 Bonded Contact과
+        <strong>Pilot Node (<code>TARGE170 TSHAP,PILO</code>: Deformable vs Rigid <code>KEYOPT(4)</code>)</strong>, <strong><code>RBE3</code></strong>의
+        한글 주석 포함·<code>MockMAPDL</code> 검증 완료 APDL을 바로 생성합니다. (상세 원리: <code>docs/CONTACT_GUIDE.md</code>)
+      </p>
+      <div class="code-wrap">
+        <pre><code># 6종 Contact / Pilot Node / RBE3 프리셋 목록 보기
+python scripts/run_contact_builder.py list
+
+# 빔-쉘 Bonded MPC Contact 생성 (쉘 두께 포함, Pinball 15 mm)
+python scripts/run_contact_builder.py pair --type beam_shell --contact-cm CM_BEAM_END --target-cm CM_SHELL_FACE --pinball 15 --shell-thickness
+
+# Pilot Node Deformable(RBE3 성격, CONTA174 KEYOPT(4)=1) 생성 — 쉘 국부 강체화 방지!
+python scripts/run_contact_builder.py pilot --contact-cm CM_SHELL_FACE --pilot-xyz 0 0 400 --behavior deformable --contact-elem CONTA174
+
+# Classic RBE3 생성
+python scripts/run_contact_builder.py rbe3 --master-cm CM_BEAM_END --slave-cm CM_SHELL_RING</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
       <h3>출력 파일 목록</h3>
       <ul>
         <li><code>slices_step/SLICE_01_Z...step</code> — 구간별 절단 STEP 파일</li>
@@ -690,6 +711,27 @@ python scripts/run_reduced_pipeline.py stage3 --assembly output/asm/assembly.red
         <button class="copy-btn">복사</button>
       </div>
 
+      <h3>6종 Contact · Pilot Node · RBE3 APDL 생성기 (`scripts/run_contact_builder.py`)</h3>
+      <p>
+        빔–빔, 빔–쉘, 빔–솔리드, 쉘–쉘, 쉘–솔리드, 솔리드–솔리드 6종 Bonded Contact과
+        <strong>Pilot Node (<code>TARGE170 TSHAP,PILO</code>: Deformable vs Rigid <code>KEYOPT(4)</code>)</strong>, <strong><code>RBE3</code></strong>의
+        한글 주석 포함·<code>MockMAPDL</code> 검증 완료 APDL을 바로 생성합니다. (상세 원리: <code>docs/CONTACT_GUIDE.md</code>)
+      </p>
+      <div class="code-wrap">
+        <pre><code># 6종 Contact / Pilot Node / RBE3 프리셋 목록 보기
+python scripts/run_contact_builder.py list
+
+# 빔-쉘 Bonded MPC Contact 생성 (쉘 두께 포함, Pinball 15 mm)
+python scripts/run_contact_builder.py pair --type beam_shell --contact-cm CM_BEAM_END --target-cm CM_SHELL_FACE --pinball 15 --shell-thickness
+
+# Pilot Node Deformable(RBE3 성격, CONTA174 KEYOPT(4)=1) 생성 — 쉘 국부 강체화 방지!
+python scripts/run_contact_builder.py pilot --contact-cm CM_SHELL_FACE --pilot-xyz 0 0 400 --behavior deformable --contact-elem CONTA174
+
+# Classic RBE3 생성
+python scripts/run_contact_builder.py rbe3 --master-cm CM_BEAM_END --slave-cm CM_SHELL_RING</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
       <h3>출력 파일 목록</h3>
       <ul>
         <li><code>reduced_beam_modal.inp</code> — <code>BEAM188</code> + <code>SECTYPE ASEC</code> + <code>MP,DENS,1,0.0</code> + <code>MASS21</code>(<code>LOCAL</code>/<code>NROTAT</code> 주축 정렬) + <code>CERIG</code> + <code>ANTYPE,MODAL</code> 검증 완료 APDL</li>
@@ -766,6 +808,27 @@ python scripts/run_reduced_pipeline.py stage1 --step vessel.stp --part-name OUTE
 python scripts/run_reduced_pipeline.py stage2 --parts output/outer.reduced.json output/inner.reduced.json --connections connections.json --output output/asm
 python scripts/run_reduced_pipeline.py llm-edit --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --instruction "OUTER_VESSEL SLICE_01 외반경 상한을 165로 줄이고 내경은 튜닝 제외해줘." --live-llm
 python scripts/run_reduced_pipeline.py stage3 --assembly output/asm/assembly.reduced.json --tuning-sheet output/asm/tuning_variables.yaml --targets solid_targets.json --output output/asm/stage3_out</code></pre>
+        <button class="copy-btn">복사</button>
+      </div>
+
+      <h3>6종 Contact · Pilot Node · RBE3 APDL 생성기 (`scripts/run_contact_builder.py`)</h3>
+      <p>
+        빔–빔, 빔–쉘, 빔–솔리드, 쉘–쉘, 쉘–솔리드, 솔리드–솔리드 6종 Bonded Contact과
+        <strong>Pilot Node (<code>TARGE170 TSHAP,PILO</code>: Deformable vs Rigid <code>KEYOPT(4)</code>)</strong>, <strong><code>RBE3</code></strong>의
+        한글 주석 포함·<code>MockMAPDL</code> 검증 완료 APDL을 바로 생성합니다. (상세 원리: <code>docs/CONTACT_GUIDE.md</code>)
+      </p>
+      <div class="code-wrap">
+        <pre><code># 6종 Contact / Pilot Node / RBE3 프리셋 목록 보기
+python scripts/run_contact_builder.py list
+
+# 빔-쉘 Bonded MPC Contact 생성 (쉘 두께 포함, Pinball 15 mm)
+python scripts/run_contact_builder.py pair --type beam_shell --contact-cm CM_BEAM_END --target-cm CM_SHELL_FACE --pinball 15 --shell-thickness
+
+# Pilot Node Deformable(RBE3 성격, CONTA174 KEYOPT(4)=1) 생성 — 쉘 국부 강체화 방지!
+python scripts/run_contact_builder.py pilot --contact-cm CM_SHELL_FACE --pilot-xyz 0 0 400 --behavior deformable --contact-elem CONTA174
+
+# Classic RBE3 생성
+python scripts/run_contact_builder.py rbe3 --master-cm CM_BEAM_END --slave-cm CM_SHELL_RING</code></pre>
         <button class="copy-btn">복사</button>
       </div>
 
@@ -930,6 +993,24 @@ print(res.selected_action, res.rationale)</code></pre>
         폴더 전체(<code>config.py</code>, <code>src/</code>, <code>scripts/</code>, <code>data/ansys_knowledge_v261.sqlite</code>, <code>docs/</code>, <code>tests/</code>)를
         사내 Windows 11 PC(예: <code>C:\work\ansys_mock_auto</code>)에 복사한 뒤 아래 순서대로 작업합니다.
       </p>
+
+      <h3>오프라인 PC 필수 / 선택 패키지 정리</h3>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>패키지</th><th>구분</th><th>사용처</th><th>미설치 시 동작</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>Python 3.10+</code> (표준)</td><td><strong>필수</strong></td><td>Contact/Pilot/RBE3 생성, PolyStrata LLM, SQLite DB, YAML 파싱</td><td>—</td></tr>
+            <tr><td><code>numpy</code> + <code>scipy</code></td><td><strong>핵심 필수</strong></td><td>Stage 2 조립, Stage 3 모드해석 &amp; 최적화</td><td>Stage 2/3 불가</td></tr>
+            <tr><td><code>cadquery</code></td><td><strong>STEP 입력 필수</strong></td><td>Stage 1 STEP 슬라이싱·질량·단면 스캔, Z-슬라이싱, 분할기</td><td>STEP 읽기 불가</td></tr>
+            <tr><td><code>pyvista</code> / <code>gmsh</code></td><td>선택 (없어도 됨)</td><td>3D PNG 렌더링, 솔리드 분할기 Conformal 메쉬 체크</td><td><code>--no-snapshot</code> 시 100% 동작</td></tr>
+            <tr><td><code>PyAnsys</code> (<code>ansys-mapdl-core</code> 등)</td><td>선택 (원격 실행 시만)</td><td><code>--live-ansys</code>로 Python에서 ANSYS 직접 제어 시만 필요</td><td><strong>없어도 100% 동작!</strong> SQLite DB로 검증된 <code>.inp</code> 생성 후 ANSYS에서 <code>/INPUT</code> 실행</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>현장 작업 순서 (Step 0 ~ Step 6)</h3>
       <ol>
         <li><strong>Step 0 (최초 1회 확인):</strong> PowerShell에서 <code>python -c "import cadquery, numpy, scipy; print('OK')"</code> 확인 및 PolyStrata 환경변수 지정. <em>(채팅으로 사용법을 물어볼 때는 <code>docs/LOCAL_LLM_PROMPT.md</code>를 PolyStrata에 붙여넣으세요.)</em></li>
         <li><strong>Step 1 (CAD & 솔리드 타겟 준비):</strong> 빔으로 바꿀 부품들을 파트별 <code>.stp</code>(mm)로 저장하고, 기존 3D 솔리드 모드해석의 주요 모드(주파수, X/Y/Z 유효질량비)를 <code>work\target_modes.json</code>에 기록.</li>
@@ -984,6 +1065,7 @@ python scripts\run_reduced_pipeline.py stage3 --assembly work\asm\assembly.reduc
             <tr><td><code>tests/test_z_slice_inertia.py</code></td><td>오프셋 박스 해석해 대조, 900mm 비대칭 타워 Z=[50,150,500,700] 보존법칙 검증, .stp & 알루미늄 밀도</td></tr>
             <tr><td><code>tests/test_beam_modal_updater.py</code></td><td>외팔보 4축 해석해 & 유효질량 합 1.0 보존, DENS=0 질량 불변, Mode Switching 최적화 + APDL/COMBIN14 검증</td></tr>
             <tr><td><code>tests/test_staged_assembly_pipeline.py</code></td><td>독립 스위치, CTUBE 다점 스캔+러그 경고, 2-파트 조립(CP/RBE3/MPC184/RIGID_BEAM/COMBIN14), YAML, Local LLM 패치, Stage 3 검증</td></tr>
+            <tr><td><code>tests/test_contacts_and_pilot.py</code></td><td>6종 Contact Pair, Pilot Node(CONTA174 vs CONTA175 공식 KEYOPT(4)), TARGE170 DOF 마스크, RBE3, SQLite 지식 DB RAG 검증</td></tr>
             <tr><td><code>tests/test_solid_decomposer.py</code></td><td>단일 홀 판재(0회 절단), 복합 파트(2회 절단→3바디 100% Sweepable + Conformal 메쉬 + v261 통과), STOP 준수</td></tr>
           </tbody>
         </table>
@@ -992,16 +1074,23 @@ python scripts\run_reduced_pipeline.py stage3 --assembly work\asm\assembly.reduc
       <h3>핵심 파일 지도</h3>
       <div class="code-wrap">
         <pre><code>ansys_mock_auto/
-├── config.py                               # USE_MOCK, 단위계, ANSYS/PolyStrata 설정
+├── config.py                               # USE_MOCK / USE_MOCK_ANSYS / USE_MOCK_LLM 독립 스위치
 ├── docs/
-│   ├── USER_MANUAL.md                      # AI & 개발자 공용 마스터 매뉴얼
-│   └── USER_MANUAL.html                    # 브라우저용 오프라인 인터랙티브 가이드 (현재 파일)
-├── data/ansys_knowledge_v261.sqlite        # ANSYS 2026 R1 FTS5 지식 DB (58,120행)
+│   ├── USER_MANUAL.md                      # AI &amp; 개발자 공용 마스터 매뉴얼
+│   ├── USER_MANUAL.html                    # 브라우저용 오프라인 인터랙티브 가이드 (현재 파일)
+│   ├── LOCAL_LLM_PROMPT.md                 # PolyStrata(Gemma 4 26B Q4) 채팅용 초경량 프롬프트
+│   └── CONTACT_GUIDE.md                    # 6종 Contact · Pilot Node · RBE3 실전 가이드
+├── data/ansys_knowledge_v261.sqlite        # ANSYS 2026 R1 FTS5 지식 DB (PyAnsys 미설치 검증 폴백)
 ├── scripts/
+│   ├── run_reduced_pipeline.py             # [CLI] ★ 3단계 멀티 파트 빔+MASS21 &amp; LLM 편집 &amp; 최적화
+│   ├── run_contact_builder.py              # [CLI] 6종 Contact · Pilot Node · RBE3 생성 (외부패키지 0)
 │   ├── run_z_slice_inertia.py              # [CLI] Z-슬라이싱 관성모멘트 추출기
+│   ├── run_beam_modal_updater.py           # [CLI] 단일 파트 원스톱 빔 축약 &amp; 최적화
 │   └── run_solid_decomposer.py             # [CLI] LLM 가이드 3D 솔리드 자동 분할기
 └── src/
     ├── geometry/        (slicer.py, mesher.py)
+    ├── reduced_model/   (models.py, sections.py, stage1_part.py, stage2_assembly.py,
+    │                     llm_assistant.py, stage3_updater.py, contacts.py, ...)
     ├── decomposer/      (geometry_ops.py, evaluator.py, extractor.py, planner.py)
     ├── workflows/       (z_slice_inertia.py)
     ├── mock_ansys/      (factory.py, mock_mapdl.py, mock_mechanical.py, validation.py)

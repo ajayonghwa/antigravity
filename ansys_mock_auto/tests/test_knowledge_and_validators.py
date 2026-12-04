@@ -133,3 +133,24 @@ def test_mechanical_v261_syntax_and_stub_validation() -> None:
     assert "Worksheet" in joined
     assert "Unknown ANSYS v261 API member 'Model.AddNamedSelecton'" in joined
     assert "AddNamedSelection" in joined
+
+
+def test_sqlite_validator_fallback_loaders_work_without_pyansys(tmp_path: Path) -> None:
+    """Verify SQLite fallback loaders populate MAPDL & Mechanical catalogs offline without PyAnsys."""
+    from src.knowledge.validators import (
+        _load_mapdl_catalog_from_sqlite,
+        _load_mechanical_stub_index_from_sqlite,
+    )
+
+    db_file = tmp_path / "fallback_v261.sqlite"
+    build_knowledge_db(db_path=db_file, stub_version="v261")
+
+    method_sigs, apdl_map = _load_mapdl_catalog_from_sqlite(db_file)
+    assert len(method_sigs) >= 1400
+    assert "NSEL" in apdl_map
+    assert "RBE3" in apdl_map
+    assert "TSHAP" in apdl_map
+
+    class_members, enum_members, _ = _load_mechanical_stub_index_from_sqlite(db_file)
+    assert "FixedSupport" in class_members
+    assert "Worksheet" in enum_members.get("GeometryDefineByType", set())

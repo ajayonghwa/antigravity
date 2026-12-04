@@ -73,6 +73,7 @@ flowchart LR
 |---|---|---|---|---|
 | **1** | **Z-평면 슬라이싱 & 질량/CoG/관성텐서 추출기** | `scripts/run_z_slice_inertia.py`<br/>`src/workflows/z_slice_inertia.py` | 임의의 3D STEP/STP를 원하는 Z 높이들로 절단하고 각 구간별 질량, 무게중심, 6성분 관성텐서(CoG 기준 + 원점 기준), 주축 관성모멘트 계산 및 물리 보존법칙 자가 검증 | 구간별 `.step`, `.csv`, `.json`, `pymechanical_verify_slices.py`, 3D `.png` |
 | **2** | **★ 3단계 멀티 파트 빔+`MASS21` 축약 & 치수 기반 모드 최적화 파이프라인** | `scripts/run_reduced_pipeline.py`<br/>`src/reduced_model/` | **Stage 1**(부품별 `CTUBE`/`CSOLID`/`RECT`/`HREC`/`ASEC` 다점 스캔 & 러그 이상치 경고) → **Stage 2**(다중 파트 조립 `CP`/`RBE3`/`MPC184`/`RIGID_BEAM`/`COMBIN14` + 중앙 `tuning_variables.yaml` + **Local LLM 자연어 편집**) → **Stage 3**(조립체 모드해석 & `enabled: true` 치수만 최적화) | `<part>.reduced.json`, `assembly.reduced.json`, `tuning_variables.yaml`, `reduced_assembly_modal.inp` (`MPC184`), `.csv`/`.json`/`.png` |
+| **2.5** | **6종 Contact · Pilot Node · `RBE3` APDL 생성기** | `scripts/run_contact_builder.py`<br/>`src/reduced_model/contacts.py`<br/>`docs/CONTACT_GUIDE.md` | 빔–빔 / 빔–쉘 / 빔–솔리드 / 쉘–쉘 / 쉘–솔리드 / 솔리드–솔리드 Bonded Contact, Pilot Node(`TSHAP,PILO`, Deformable vs Rigid `KEYOPT(4)`), `RBE3`의 한글 주석 포함·검증 완료 APDL 생성 + SQLite 지식 DB 등록 | 검증된 APDL 스니펫(`.inp`), `docs/CONTACT_GUIDE.md` |
 | **3** | **범용 LLM 가이드 3D 솔리드 자동 분할기 (Hex/Sweep용)** | `scripts/run_solid_decomposer.py`<br/>`src/decomposer/` | 복잡한 3D STEP/STP 형상을 Hex/MultiZone(Sweep) 메쉬 가능한 **최소 개수의 서브바디**로 자동 분할 (구멍 손상·슬리버 방지, 자동 롤백, Conformal 메쉬 검증) | 분할된 `SUB_01..N.step`, `decomposition_trace.json`, `pymechanical_decomposed_import.py`, 3D `.png` |
 | **4** | **ANSYS 2026 R1 (`v261`) 지식 DB & 실시간 문법/API 검증기** | `src/knowledge/`<br/>`data/ansys_knowledge_v261.sqlite` | PyMAPDL 1,495개 + Mechanical `v261` 56,625개 심볼 FTS5 오프라인 검색, 사내 팁 저장, APDL/PyMechanical 오타·Enum·위상ID 실시간 감사, LLM RAG 컨텍스트 주입 | `ansys_knowledge_v261.sqlite` (단일 휴대용 DB, ~56 MB) |
 | **5** | **MockMAPDL & MockMechanical 어댑터** | `src/mock_ansys/` | MacBook에서 ANSYS 라이선스 없이 APDL/PyMechanical 자동화 로직 실행, Gmsh 메쉬 연동, 선택 누수·단위 혼입·문법 오류 사전 감사 | `.inp` APDL 스크립트, `.py` PyMechanical 스크립트, `ValidationReport` |
@@ -509,7 +510,25 @@ print(decision.selected_action, decision.rationale, decision.source)
 ## 6. 오프라인 Windows 11 사내 PC 반입 및 실전 작업 순서 (Step 0 ~ Step 6)
 
 ### 6.1 반입할 파일/폴더 목록
-- `config.py`, `src/`, `scripts/`, `data/ansys_knowledge_v261.sqlite` (~56 MB), `docs/` (`USER_MANUAL.md`, `USER_MANUAL.html`, `LOCAL_LLM_PROMPT.md`), `tests/`
+- `config.py`, `src/`, `scripts/`, `data/ansys_knowledge_v261.sqlite` (~56 MB), `docs/` (`USER_MANUAL.md`, `USER_MANUAL.html`, `LOCAL_LLM_PROMPT.md`, `CONTACT_GUIDE.md`), `tests/`
+
+### 6.1.5 오프라인 Windows 11 필수 / 선택 패키지 매트릭스 (중요!)
+
+오프라인 PC에 **모든 패키지가 깔려 있을 필요는 없습니다.** 용도에 따라 필요한 패키지가 다릅니다:
+
+| 패키지 | 필요 여부 | 사용 기능 | 안 깔려 있을 때 동작 여부 |
+|---|---|---|---|
+| **Python 3.10+ 표준 라이브러리** (`sqlite3`, `urllib`, `json`, `csv`, `ast`) | **필수** | `run_contact_builder.py`, `PolyStrataLLMHook`, SQLite 지식 DB, `tuning_variables.yaml` 읽기/쓰기 | — |
+| **`numpy` + `scipy`** | **핵심 필수** | `Stage 2` 조립, `Stage 3` 모드해석 & 치수 최적화, `llm-edit`, `run_beam_modal_updater.py` | Stage 2/3 실행 불가 |
+| **`cadquery`** (OCCT 포함) | **STEP 입력 시 필수** | `Stage 1` (STEP 슬라이싱·질량·단면 스캔), `run_z_slice_inertia.py`, `run_solid_decomposer.py` | STEP 읽기 불가 (단, 이미 생성된 `.reduced.json`으로 Stage 2/3·Contact·LLM은 동작) |
+| **`pyvista`** | **선택 (없어도 됨)** | 3D 확인용 `.png` 스냅샷 렌더링 | **`--no-snapshot` 붙이면 100% 정상 동작!** |
+| **`gmsh` (`python-gmsh`)** | **선택 (없어도 됨)** | `run_solid_decomposer.py`의 Conformal 메쉬 검증 & 일부 3D PNG 실루엣 | **`--no-snapshot` 시 Stage 1/2/3 · Z-슬라이싱 · Contact 100% 정상 동작!** |
+| **`ansys-mapdl-core` / `ansys-mechanical-core`** (**PyAnsys**) | **선택 (원격 직접 실행 시만 필요)** | `--live-ansys` 또는 `USE_MOCK_ANSYS=False`로 Python에서 ANSYS를 **직접 실행**할 때만 필요 | **없어도 100% 정상 동작!** `data/ansys_knowledge_v261.sqlite` 자동 폴백으로 문법 검증된 `.inp`/`.py`를 생성 → 기존 ANSYS GUI에서 `/INPUT`으로 수동 투입! |
+| **`PyYAML`** | **선택 (없어도 됨)** | `tuning_variables.yaml` 파싱 | **없어도 내장 표준 라이브러리 파서로 100% 동작!** |
+
+- **추천 실전 최소 조합 (APDL `.inp` 생성 → ANSYS GUI `/INPUT` 투입):** `Python 3.10+` + `cadquery` + `numpy` + `scipy` + `data/ansys_knowledge_v261.sqlite`
+- **완전 자동 실행 조합 (Python → ANSYS 원격 제어):** 위 조합 + `ansys-mapdl-core` (+ 필요 시 `ansys-mechanical-core`)
+- **Contact/Pilot/RBE3 스니펫 & PolyStrata RAG만 쓸 때:** **순수 Python 3.10+만 (외부 패키지 0개!)**
 
 ### 6.2 사내 오프라인 PC 현장 작업 순서 (Step 0 ~ Step 6)
 
@@ -603,6 +622,7 @@ PYVISTA_OFF_SCREEN=true pytest -v
 | `tests/test_z_slice_inertia.py` | 오프셋 직육면체 해석해(Closed-form) 정밀 대조, 비대칭 타워 `Z=[50, 150, 500, 700]` 절단 & 질량/CoG/원점관성텐서 보존법칙 검증, `.stp` 확장자·비정렬 평면·알루미늄 밀도 테스트 |
 | `tests/test_beam_modal_updater.py` | 외팔보 끝단질량 4축(X/Y/Z/비틀림) 해석해 & 유효질량 합 `1.0` 보존 검증, `DENS=0` 질량 불변 토글, Mode Switching 타겟 주요모드 최적화(`<1.5%` 오차) + APDL `CSYS/LOCAL/NROTAT` 검증, `COMBIN14` 스프링 검증 |
 | `tests/test_staged_assembly_pipeline.py` | `USE_MOCK_ANSYS`/`USE_MOCK_LLM` 독립 스위치, Stage 1 `CTUBE` 다점 스캔 & 소형 러그 이상치 경고, Stage 2 2-파트 조립(`CP`/`RBE3`/`MPC184`/`RIGID_BEAM`/`COMBIN14`) & YAML 라운드트립, Local LLM 자연어 패치, Stage 3 고정변수 불변 & 치수 최적화 + APDL 검증 |
+| `tests/test_contacts_and_pilot.py` | 6종 Contact Pair(`beam/shell/solid` 조합) `MockMAPDL` 검증, `CONTA174` vs `CONTA175` Pilot Node 공식 `KEYOPT(4)` 검증, `TARGE170` DOF 마스크, `RBE3` 및 SQLite 지식 DB RAG 검색 검증 |
 | `tests/test_solid_decomposer.py` | 단일 Z-홀 판재(0회 절단 통과), 복합 다중특징 파트(2회 절단→3바디 100% Sweepable, 구멍 무손상, Gmsh Conformal 메쉬, PyMechanical v261 통과), `SemanticGeometryDigest` & `STOP` 액션 준수 |
 
 ---
@@ -615,23 +635,33 @@ ansys_mock_auto/
 ├── config.py                           # USE_MOCK, 단위계, 경로, ANSYS/LLM 설정
 ├── docs/
 │   ├── USER_MANUAL.md                  # ★ 공식 마스터 매뉴얼 (본 문서)
-│   └── USER_MANUAL.html                # ★ 브라우저용 오프라인 인터랙티브 가이드
+│   ├── USER_MANUAL.html                # ★ 브라우저용 오프라인 인터랙티브 가이드
+│   ├── LOCAL_LLM_PROMPT.md             # ★ PolyStrata(Gemma 4 26B Q4) 채팅용 초경량 프롬프트
+│   └── CONTACT_GUIDE.md                # ★ 6종 Contact · Pilot Node · RBE3 실전 가이드
 ├── data/
-│   └── ansys_knowledge_v261.sqlite     # ANSYS 2026 R1 (v261) FTS5 지식 DB
+│   └── ansys_knowledge_v261.sqlite     # ANSYS 2026 R1 (v261) FTS5 지식 DB (PyAnsys 미설치 시 검증 폴백 겸용)
 ├── scripts/
 │   ├── run_z_slice_inertia.py          # [CLI] Z-슬라이싱 & 질량/CoG/관성텐서 추출
-│   ├── run_beam_modal_updater.py       # [CLI] 3D 솔리드 -> DENS=0 빔+MASS21 축약 & 모드 매칭 최적화
+│   ├── run_reduced_pipeline.py         # [CLI] ★ 3단계 멀티 파트 빔+MASS21 축약 & LLM 편집 & 최적화
+│   ├── run_contact_builder.py          # [CLI] 6종 Contact · Pilot Node · RBE3 APDL 생성 (외부 패키지 0개)
+│   ├── run_beam_modal_updater.py       # [CLI] 단일 파트 원스톱 빔 축약 & 모드 매칭 최적화
 │   └── run_solid_decomposer.py         # [CLI] LLM 가이드 3D 솔리드 자동 분할
 ├── src/
 │   ├── geometry/
 │   │   ├── slicer.py                   # 바운딩 박스 기반 Z-슬라이싱 & STEP 출력
-│   │   └── mesher.py                   # CadQuery/STEP -> Gmsh 3D/Conformal 메쉬
+│   │   └── mesher.py                   # CadQuery/STEP -> Gmsh 3D/Conformal 메쉬 (gmsh 지연 임포트)
 │   ├── reduced_model/
 │   │   ├── models.py                   # StickBeamModel, TargetMode, SpringSpec 등 데이터 모델
-│   │   ├── extractor.py                # STEP Z-슬라이스 -> Mass/CoG/관성 + 초기 단면(A,Iyy,Izz,J) 추출
-│   │   ├── solver.py                   # 3D Timoshenko 빔 + 6-DOF MASS21(CoG 오프셋) + COMBIN14 모드 솔버
+│   │   ├── sections.py                 # 파라메트릭 단면(CTUBE/CSOLID/RECT/HREC/ASEC) & 다점 스캔/러그 경고
+│   │   ├── stage1_part.py              # Stage 1 파트 빌더 (<part>.reduced.json)
+│   │   ├── stage2_assembly.py          # Stage 2 멀티 파트 조립(CP/RBE3/MPC184/RIGID_BEAM/COMBIN14) & YAML 시트
+│   │   ├── llm_assistant.py            # Local LLM 자연어 패치 어시스턴트 (PolyStrata/Mock)
+│   │   ├── stage3_updater.py           # Stage 3 SVD Nullspace 조립체 솔버, 치수 최적화 & MPC184 APDL
+│   │   ├── contacts.py                 # 6종 Bonded Contact · Pilot Node(TSHAP,PILO) · RBE3 생성기 & KB 노트
+│   │   ├── extractor.py                # 단일 파트 STEP -> Mass/CoG/관성 + 초기 ASEC 추출
+│   │   ├── solver.py                   # 3D Timoshenko 빔 + 6-DOF MASS21(CoG 오프셋) + COMBIN14 솔버
 │   │   ├── optimizer.py                # Hungarian 모드교차 방어 매칭 + 단면 강성 최적화기
-│   │   └── apdl_builder.py             # BEAM188/MASS21/LOCAL/CERIG/COMBIN14 APDL 생성 + PyVista 3D 체크
+│   │   └── apdl_builder.py             # 단일 파트 APDL 생성 + PyVista 3D 체크
 │   ├── decomposer/
 │   │   ├── geometry_ops.py             # B-Rep 구멍/오목 모서리 탐지, 임의 평면 절단
 │   │   ├── evaluator.py                # 수학적 Sweepability 점수 및 슬리버 판정

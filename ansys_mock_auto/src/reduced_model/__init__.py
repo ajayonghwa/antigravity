@@ -1,6 +1,18 @@
 """3D Solid -> Reduced Stick Beam (BEAM188 + MASS21 + CP/RBE3/MPC184/COMBIN14) Modal Pipeline."""
 
 from .apdl_builder import build_beam_modal_apdl, render_stick_beam_snapshot
+from .contacts import (
+    ContactSnippetResult,
+    FormulationType,
+    PAIR_ELEMENT_DEFAULTS,
+    PairType,
+    PilotBehavior,
+    VALID_PAIR_TYPES,
+    generate_bonded_contact_pair_apdl,
+    generate_pilot_node_constraint_apdl,
+    generate_rbe3_constraint_apdl,
+    register_contact_notes_in_knowledge_db,
+)
 from .extractor import build_stick_beam_model_from_step, estimate_z_cross_section_props
 from .llm_assistant import (
     AssistantPatchReport,
@@ -85,13 +97,18 @@ __all__ = [
     "BoundaryConditionSpec",
     "CompiledAssembly",
     "ConnectionType",
+    "ContactSnippetResult",
+    "FormulationType",
     "LumpedMassSpec",
     "MatchedModeComparison",
     "MaterialProps",
     "ModalAnalysisResult",
     "ModeShapeSummary",
     "NodeRef",
+    "PAIR_ELEMENT_DEFAULTS",
+    "PairType",
     "ParametricSectionSpec",
+    "PilotBehavior",
     "ReducedAssemblySpec",
     "ReducedPartSpec",
     "ReducedSliceSpec",
@@ -104,6 +121,7 @@ __all__ = [
     "TuningSheet",
     "TuningVariable",
     "VALID_CONNECTION_TYPES",
+    "VALID_PAIR_TYPES",
     "VALID_SECTION_TYPES",
     "apply_assistant_patches",
     "apply_section_scales",
@@ -120,6 +138,9 @@ __all__ = [
     "create_assistant_mock_llm",
     "edit_assembly_with_llm",
     "estimate_z_cross_section_props",
+    "generate_bonded_contact_pair_apdl",
+    "generate_pilot_node_constraint_apdl",
+    "generate_rbe3_constraint_apdl",
     "generate_tuning_sheet",
     "load_reduced_assembly",
     "load_reduced_part",
@@ -128,6 +149,7 @@ __all__ = [
     "normalize_target_modes",
     "optimize_assembly_with_tuning_sheet",
     "optimize_beam_sections_for_modes",
+    "register_contact_notes_in_knowledge_db",
     "render_assembly_3d_snapshot",
     "render_stick_beam_snapshot",
     "save_reduced_assembly",

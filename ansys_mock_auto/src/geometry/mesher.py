@@ -13,7 +13,6 @@ from pathlib import Path
 from typing import Sequence
 
 import cadquery as cq
-import gmsh
 
 from config import GEOM_TOL
 from .slicer import SliceResult, export_step
@@ -118,6 +117,8 @@ def mesh_step_files(
     for p in paths:
         if not p.exists():
             raise FileNotFoundError(f"STEP file not found: {p}")
+
+    import gmsh
 
     did_init = False
     if not gmsh.isInitialized():

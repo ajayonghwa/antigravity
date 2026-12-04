@@ -6,7 +6,9 @@ import ast
 import difflib
 import importlib
 import inspect
+import json
 import re
+import sqlite3
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -57,10 +59,51 @@ _FORBIDDEN_TOPO_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (
 )
 
 
+def _load_mapdl_catalog_from_sqlite(
+    db_path: Path,
+) -> tuple[dict[str, inspect.Signature], dict[str, str]]:
+    """Fallback loader using portable ``ansys_knowledge_v261.sqlite`` when PyMAPDL isn't installed."""
+    method_sigs: dict[str, inspect.Signature] = {}
+    apdl_to_method: dict[str, str] = {}
+    if not db_path.exists():
+        return method_sigs, apdl_to_method
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        rows = conn.execute(
+            "SELECT method_name, apdl_command, positional_params_json, accepts_varargs FROM mapdl_commands"
+        ).fetchall()
+        for method_name, apdl_cmd, pos_json, accepts_varargs in rows:
+            pos_names = json.loads(pos_json)
+            params: list[inspect.Parameter] = [
+                inspect.Parameter("self", inspect.Parameter.POSITIONAL_OR_KEYWORD)
+            ]
+            for pname in pos_names:
+                params.append(
+                    inspect.Parameter(
+                        str(pname),
+                        inspect.Parameter.POSITIONAL_OR_KEYWORD,
+                        default=None,
+                    )
+                )
+            if accepts_varargs:
+                params.append(inspect.Parameter("args", inspect.Parameter.VAR_POSITIONAL))
+            params.append(inspect.Parameter("kwargs", inspect.Parameter.VAR_KEYWORD))
+            method_sigs[method_name] = inspect.Signature(params)
+            apdl_to_method[str(apdl_cmd).upper()] = method_name
+            apdl_to_method.setdefault(str(method_name).upper(), method_name)
+    finally:
+        conn.close()
+    return method_sigs, apdl_to_method
+
+
 @lru_cache(maxsize=1)
 def _load_mapdl_catalog() -> tuple[dict[str, inspect.Signature], dict[str, str]]:
-    """Inspect ``ansys.mapdl.core.Mapdl`` once and cache method & APDL command catalogs."""
-    from ansys.mapdl.core import Mapdl
+    """Inspect ``ansys.mapdl.core.Mapdl`` (or fallback to SQLite DB) and cache catalogs."""
+    try:
+        from ansys.mapdl.core import Mapdl
+    except ImportError:
+        return _load_mapdl_catalog_from_sqlite(config.KNOWLEDGE_DB_PATH)
 
     method_sigs: dict[str, inspect.Signature] = {}
     apdl_to_method: dict[str, str] = {}
@@ -175,12 +218,52 @@ class MapdlApiValidator:
         return errors, warnings
 
 
+def _load_mechanical_stub_index_from_sqlite(
+    db_path: Path,
+) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, list[str]]]:
+    """Fallback loader using portable ``ansys_knowledge_v261.sqlite`` when stubs aren't installed."""
+    class_members: dict[str, set[str]] = {}
+    enum_members: dict[str, set[str]] = {}
+    class_bases: dict[str, list[str]] = {}
+    if not db_path.exists():
+        return class_members, enum_members, class_bases
+
+    conn = sqlite3.connect(str(db_path))
+    try:
+        rows = conn.execute(
+            "SELECT class_name, member_name, member_kind, bases_json FROM mechanical_symbols"
+        ).fetchall()
+        for cname, mname, mkind, bases_json in rows:
+            members = class_members.setdefault(cname, set())
+            bases = class_bases.setdefault(cname, [])
+            for b in json.loads(bases_json):
+                short_b = str(b).split(".")[-1]
+                if short_b not in bases:
+                    bases.append(short_b)
+            if mname:
+                members.add(mname)
+                if mkind == "enum_member" and any("Enum" in b for b in bases):
+                    enum_members.setdefault(cname, set()).add(mname)
+    finally:
+        conn.close()
+
+    dm_members = class_members.get("IDataModelObject", set()) | class_members.get("DataModelObject", set())
+    if dm_members:
+        for members in class_members.values():
+            if "PropertyByName" in members or "DataModelObjectCategory" in members:
+                members |= dm_members
+    return class_members, enum_members, class_bases
+
+
 @lru_cache(maxsize=4)
 def _load_mechanical_stub_index(
     stub_version: str,
 ) -> tuple[dict[str, set[str]], dict[str, set[str]], dict[str, list[str]]]:
-    """Parse ``ansys.mechanical.stubs.<stub_version>`` into class->members and enum indexes."""
-    stub_pkg = importlib.import_module(f"ansys.mechanical.stubs.{stub_version}")
+    """Parse ``ansys.mechanical.stubs.<stub_version>`` (or fallback to SQLite DB)."""
+    try:
+        stub_pkg = importlib.import_module(f"ansys.mechanical.stubs.{stub_version}")
+    except ImportError:
+        return _load_mechanical_stub_index_from_sqlite(config.KNOWLEDGE_DB_PATH)
     stub_root = Path(stub_pkg.__file__).resolve().parent
 
     class_members: dict[str, set[str]] = {}

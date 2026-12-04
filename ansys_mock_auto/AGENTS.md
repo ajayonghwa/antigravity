@@ -39,6 +39,7 @@
   - **Stage 2 (`stage2_assembly.py`, `llm_assistant.py`):** 다중 파트 조립 + 실무 연결 요소(`CP` 선택 자유도 커플링, `RBE3` 1:N 보간, `MPC184` 원거리 강체, `RIGID_BEAM`, `COMBIN14` 튜닝 스프링) + 중앙 주석 **튜닝 변수 시트(`tuning_variables.yaml`: `enabled: true/false` 수동 고정/제외)** + **Local LLM 자연어 편집 어시스턴트**(바운드 보정, 단면 타입 변경, 연결 추가)
   - **Stage 3 (`stage3_updater.py`):** SVD Nullspace 기반 멀티 파트 조립체 모드해석(`--eval-only` 수동 확인 지원) + `enabled: true` 물리 치수/스프링만 바운드 내 최적화(재료·질량 고정, `DENS=0` 기본) + `MPC184` 기반 CSYS 안전 APDL(`.inp`)·리포트·3D PNG 생성 (쉘 요소는 후속 단계)
   - **독립 스위치 (`config.py`):** `USE_MOCK_ANSYS` (`ANSYS_USE_MOCK_ANSYS`)와 `USE_MOCK_LLM` (`ANSYS_USE_MOCK_LLM`)을 독립 전환 가능 (미지정 시 `USE_MOCK` 상속)
+- `src/reduced_model/contacts.py` & `scripts/run_contact_builder.py` & `docs/CONTACT_GUIDE.md`: 모드해석용 6종 Bonded Contact(`beam_beam`, `beam_shell`, `beam_solid`, `shell_shell`, `shell_solid`, `solid_solid`) + Workbench Pilot Node(`TARGE170` `TSHAP,PILO` + `CONTA174`/`175` 공식 `KEYOPT(4)` Deformable/Rigid/Coupled) + Classic `RBE3` APDL 생성기 (`MockMAPDL` 검증 + 한글 주석 + SQLite 지식 DB 노트 등록)
 
 ---
 
