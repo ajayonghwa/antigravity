@@ -1,0 +1,31 @@
+{
+  "exe": "C:/PolyStrata_New/app/terminal/engine-poly/strata-poly.exe",
+  "args": [
+    "--model",
+    "C:/PolyStrata_New/models/inkling/Inkling-2-Mini-UD-Q4_K_XL.gguf",
+    "--max-context",
+    "32768",
+    "--kv",
+    "q8_0",
+    "--expert-profile",
+    "C:/PolyStrata_New/models/inkling/expert-profile-inkling-mini.txt",
+    "--conversation-cache-mib",
+    "auto"
+  ],
+  "cwd": "C:/PolyStrata_New/app/terminal",
+  "tokenizer": "C:/PolyStrata_New/tokenizer_inkling",
+  "model_name": "inkling-2-mini-ud-q4_k_xl",
+  "display_name": "Inkling 2 Mini UD-Q4_K_XL",
+  "aliases": [
+    "inkling",
+    "inkling-2-mini"
+  ],
+  "log": "C:/PolyStrata_New/app/terminal/strata-inkling.log",
+  "lib_dirs": [],
+  "host": "127.0.0.1",
+  "port": 8080,
+  "small_card": "off",
+  "env": {
+    "STRATA_PIN_BY_NEED": "1"
+  }
+}

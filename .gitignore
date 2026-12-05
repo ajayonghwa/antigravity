@@ -31,3 +31,17 @@ symbolic_physics_sim/
 # SCDM backup and reference docs
 stable_v1_backup/
 SpaceClaim.Api.V22.md
+
+# Offline PolyStrata large binaries & upstream repo (track custom docs, configs, and .bat launchers only)
+offline_polystrata/PolyStrata_New/models/
+offline_polystrata/PolyStrata_New/tokenizer_qwen4/
+offline_polystrata/PolyStrata_New/tokenizer_inkling/
+offline_polystrata/PolyStrata_New/extras/wheels/
+offline_polystrata/PolyStrata_New/extras/wheels_polystrata/
+offline_polystrata/PolyStrata_New/extras/wheels_cuda13/
+offline_polystrata/PolyStrata_New/extras/vsix/
+offline_polystrata/PolyStrata_New/app/*
+!offline_polystrata/PolyStrata_New/app/terminal/
+offline_polystrata/PolyStrata_New/app/terminal/*
+!offline_polystrata/PolyStrata_New/app/terminal/strata-qwen4.json
+!offline_polystrata/PolyStrata_New/app/terminal/strata-inkling.json

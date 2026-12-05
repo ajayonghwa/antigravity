@@ -1,0 +1,31 @@
+{
+  "exe": "C:/PolyStrata_New/app/terminal/engine-poly/strata-poly.exe",
+  "args": [
+    "--model",
+    "C:/PolyStrata_New/models/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf",
+    "--max-context",
+    "32768",
+    "--kv",
+    "q8_0",
+    "--expert-profile",
+    "C:/PolyStrata_New/models/qwen4/expert-profile.txt",
+    "--conversation-cache-mib",
+    "auto"
+  ],
+  "cwd": "C:/PolyStrata_New/app/terminal",
+  "tokenizer": "C:/PolyStrata_New/tokenizer_qwen4",
+  "model_name": "qwen4-35b-a3b-ud-q4_k_xl",
+  "display_name": "Qwen4-35B-A3B UD-Q4_K_XL",
+  "aliases": [
+    "qwen4",
+    "qwen4-35b-a3b"
+  ],
+  "arch": "qwen4exp",
+  "log": "C:/PolyStrata_New/app/terminal/strata-qwen4.log",
+  "lib_dirs": [],
+  "host": "127.0.0.1",
+  "port": 8080,
+  "env": {
+    "STRATA_PIN_BY_NEED": "1"
+  }
+}
