@@ -1,0 +1,5 @@
+# Generated simulation reports, plots, CSVs, and LLM run logs
+outputs/
+__pycache__/
+*.pyc
+.DS_Store
