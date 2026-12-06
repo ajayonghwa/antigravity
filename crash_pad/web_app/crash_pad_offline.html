@@ -1,0 +1,1647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Expansion-Type Crash Pad Studio</title>
+  <style>
+:root { --background:#f8fafc; --card:#ffffff; --border:#cbd5e1; --foreground:#0f172a; --muted-foreground:#475569; --primary:#2563eb; --primary-foreground:#ffffff; --chart-1:#2563eb; --chart-2:#f97316; --chart-3:#10b981; --chart-4:#7c3aed; --chart-5:#ef4444; --success:#16a34a; --warning:#d97706; --error:#dc2626; }
+@media (prefers-color-scheme: dark) { :root { --background:#0f172a; --card:#1e293b; --border:#334155; --foreground:#f1f5f9; --muted-foreground:#94a3b8; --primary:#3b82f6; --primary-foreground:#ffffff; } }
+* { box-sizing:border-box; }
+body { font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; background:var(--background); color:var(--foreground); margin:0; padding:18px; line-height:1.4; }
+.max-w-7xl { max-width:1280px; margin:0 auto; }
+.space-y-4 > * + * { margin-top:16px; } .space-y-3 > * + * { margin-top:12px; } .space-y-2\.5 > * + * { margin-top:10px; } .space-y-2 > * + * { margin-top:8px; } .space-y-1\.5 > * + * { margin-top:6px; } .space-y-1 > * + * { margin-top:4px; } .space-y-0\.5 > * + * { margin-top:2px; }
+.flex { display:flex; } .flex-col { flex-direction:column; } .flex-1 { flex:1 1 0%; min-width:0; } .flex-wrap { flex-wrap:wrap; } .items-center { align-items:center; } .justify-between { justify-content:space-between; }
+.gap-4 { gap:16px; } .gap-3 { gap:12px; } .gap-2\.5 { gap:10px; } .gap-2 { gap:8px; } .gap-1\.5 { gap:6px; } .gap-1 { gap:4px; }
+.grid { display:grid; } .grid-cols-1 { grid-template-columns:1fr; } .grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .grid-cols-3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .col-span-2 { grid-column:span 2/span 2; }
+@media (min-width:640px){ .sm\:grid-cols-3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .sm\:grid-cols-4 { grid-template-columns:repeat(4,minmax(0,1fr)); } }
+@media (min-width:768px){ .md\:grid-cols-2 { grid-template-columns:repeat(2,minmax(0,1fr)); } .md\:grid-cols-3 { grid-template-columns:repeat(3,minmax(0,1fr)); } .md\:p-6 { padding:24px; } }
+@media (min-width:1024px){ .lg\:grid-cols-6 { grid-template-columns:repeat(6,minmax(0,1fr)); } .lg\:grid-cols-8 { grid-template-columns:repeat(8,minmax(0,1fr)); } .lg\:grid-cols-12 { grid-template-columns:repeat(12,minmax(0,1fr)); } .lg\:col-span-4 { grid-column:span 4/span 4; } .lg\:col-span-8 { grid-column:span 8/span 8; } }
+.rounded-lg { border-radius:8px; } .rounded-md { border-radius:6px; } .rounded-full { border-radius:9999px; } .rounded { border-radius:4px; }
+.border { border:1px solid var(--border); } .border-b { border-bottom:1px solid var(--border); } .border-t { border-top:1px solid var(--border); }
+.p-4 { padding:16px; } .p-3\.5 { padding:14px; } .p-3 { padding:12px; } .p-2\.5 { padding:10px; } .p-2 { padding:8px; }
+.px-3 { padding-left:12px; padding-right:12px; } .px-2\.5 { padding-left:10px; padding-right:10px; } .px-2 { padding-left:8px; padding-right:8px; } .px-1\.5 { padding-left:6px; padding-right:6px; } .px-1 { padding-left:4px; padding-right:4px; }
+.py-2 { padding-top:8px; padding-bottom:8px; } .py-1\.5 { padding-top:6px; padding-bottom:6px; } .py-1 { padding-top:4px; padding-bottom:4px; } .py-0\.5 { padding-top:2px; padding-bottom:2px; }
+.pb-3 { padding-bottom:12px; } .pt-4 { padding-top:16px; } .pt-3 { padding-top:12px; } .pt-2 { padding-top:8px; } .pt-1 { padding-top:4px; } .pt-0\.5 { padding-top:2px; }
+.mt-0\.5 { margin-top:2px; } .mb-1\.5 { margin-bottom:6px; } .mb-1 { margin-bottom:4px; }
+.bg-\[var\(--card\)\] { background:var(--card); } .bg-\[var\(--background\)\] { background:var(--background); } .bg-\[var\(--primary\)\] { background:var(--primary); } .bg-transparent { background:transparent; }
+.text-\[var\(--foreground\)\] { color:var(--foreground); } .text-\[var\(--muted-foreground\)\] { color:var(--muted-foreground); } .text-\[var\(--primary-foreground\)\] { color:var(--primary-foreground); }
+.text-xl { font-size:20px; } .text-lg { font-size:18px; } .text-sm { font-size:14px; } .text-xs { font-size:12px; } .text-right { text-align:right; }
+.font-bold { font-weight:700; } .font-semibold { font-weight:600; } .font-medium { font-weight:500; } .font-mono { font-family:ui-monospace,SFMono-Regular,Menlo,monospace; }
+.w-full { width:100%; } .w-24 { width:96px; } .w-20 { width:80px; } .w-14 { width:56px; } .h-auto { height:auto; } .h-4 { height:16px; } .h-2 { height:8px; } .h-full { height:100%; } .w-0\.5 { width:2px; }
+.block { display:block; } .hidden { display:none; } .relative { position:relative; } .absolute { position:absolute; } .top-0 { top:0; } .bottom-0 { bottom:0; } .overflow-hidden { overflow:hidden; } .overflow-x-auto { overflow-x:auto; } .cursor-pointer { cursor:pointer; } .tabular-nums { font-variant-numeric:tabular-nums; } .leading-relaxed { line-height:1.625; }
+input[type="range"] { accent-color:var(--primary); width:100%; }
+input, select, button { font:inherit; color:inherit; }
+</style>
+  <style>
+    input[type="range"] { accent-color: var(--primary); }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased m-0 p-4 md:p-6">
+  <div class="max-w-7xl mx-auto space-y-4">
+
+    <!-- Header -->
+    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl font-bold tracking-tight">확관형 크래시패드 설계 · 정적검토 · 동역학 · 추천 스튜디오</h1>
+        <p class="text-xs text-[var(--muted-foreground)] mt-0.5">
+          자유 범위 입력 · 개별 피크 다중파형(Double/Triple) · 정적 하중 지지 검증 · 제한 공간 3종 추천
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="statusBadge" class="px-2.5 py-1 rounded-full text-xs font-semibold border border-[var(--border)] bg-[var(--card)]">계산 중...</span>
+        <button id="btnToggleRanges" class="px-3 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:opacity-85 cursor-pointer">
+          슬라이더 최대값 설정
+        </button>
+        <button id="btnReset" class="px-3 py-1.5 rounded-md text-xs font-medium border border-[var(--border)] bg-[var(--card)] hover:opacity-85 cursor-pointer">
+          기본값 복원
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Slider Max Range Config Panel -->
+    <div id="rangeConfigPanel" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2 text-xs">
+      <div class="flex items-center justify-between">
+        <span class="font-bold">슬라이더 최대값(Max) 사용자 설정 (숫자칸에 더 큰 값을 직접 입력해도 자동 확장됩니다)</span>
+        <button id="btnCloseRanges" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--background)] cursor-pointer">닫기</button>
+      </div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">내경 D_i0 Max [mm]</span>
+          <input id="maxDi" type="number" min="50" max="1000" value="300" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">두께 t_0 Max [mm]</span>
+          <input id="maxT0" type="number" min="5" max="60" value="20" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">스트로크 Max [mm]</span>
+          <input id="maxStroke" type="number" min="200" max="3000" value="1200" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">병렬 수량 Max</span>
+          <input id="maxNpar" type="number" min="4" max="64" value="16" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">질량 m Max [kg]</span>
+          <input id="maxMass" type="number" min="500" max="500000" value="20000" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">가속도 a_g Max [g]</span>
+          <input id="maxAg" type="number" min="10" max="500" value="60" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">펄스 Δt Max [ms]</span>
+          <input id="maxDt" type="number" min="50" max="2000" value="400" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+        <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">충돌속도 v_0 Max</span>
+          <input id="maxV0" type="number" min="5" max="100" value="30" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" /></label>
+      </div>
+    </div>
+
+    <!-- Top KPI Strip -->
+    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">정상 확관력 F_ss</div>
+        <div id="kpiFss" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+        <div id="kpiFssSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">정적 하중 지지</div>
+        <div id="kpiStatic" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+        <div id="kpiStaticSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">질량 최대 가속도</div>
+        <div id="kpiPeakG" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+        <div id="kpiPeakGSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">최대 사용 스트로크</div>
+        <div id="kpiStroke" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+        <div id="kpiStrokeSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">확관 후 외경 / 질량</div>
+        <div id="kpiEnvelope" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+        <div id="kpiEnvelopeSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3">
+        <div class="text-xs text-[var(--muted-foreground)]">최적각 / 에너지 오차</div>
+        <div id="kpiAlphaOpt" class="text-lg font-bold tabular-nums mt-0.5">—</div>
+        <div id="kpiErrSub" class="text-xs text-[var(--muted-foreground)] tabular-nums">—</div>
+      </div>
+    </div>
+
+    <!-- Main 12-col Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+
+      <!-- Left Controls Column (4 cols) -->
+      <div class="lg:col-span-4 space-y-4">
+
+        <!-- 1. Geometry & Custom Material Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">1. 튜브 · 맨드렐 치수 및 재질</h2>
+            <button id="btnToggleMat" class="text-xs px-2 py-1 rounded border border-[var(--border)] bg-[var(--background)] hover:opacity-85 cursor-pointer">
+              물성 편집/추가
+            </button>
+          </div>
+
+          <div class="flex items-center justify-between gap-2 text-xs">
+            <span class="text-[var(--muted-foreground)]">재료</span>
+            <select id="selMaterial" class="flex-1 text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+              <option value="S235">S235 연강 (Mild Steel)</option>
+              <option value="S355">S355 구조강</option>
+              <option value="STS304">STS304 스테인리스</option>
+              <option value="Al6061">Al 6061-T6 알루미늄</option>
+              <option value="Al6063">Al 6063-T5 알루미늄</option>
+              <option value="__CUSTOM__">+ 사용자 정의 재료 (직접 입력)</option>
+            </select>
+          </div>
+
+          <!-- Custom Material Panel -->
+          <div id="customMatPanel" class="hidden rounded-md border border-[var(--border)] bg-[var(--background)] p-3 space-y-2.5 text-xs">
+            <div class="flex items-center justify-between">
+              <span class="font-bold">재료 물성 직접 입력</span>
+              <span class="text-[var(--muted-foreground)]">필수 5 + 선택 4</span>
+            </div>
+            <div class="flex gap-1.5">
+              <input id="cmName" type="text" value="Custom Steel" class="flex-1 px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)]" />
+              <button id="btnSaveMat" class="px-2.5 py-1 rounded bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">목록 추가</button>
+            </div>
+            <div class="pt-1 border-t border-[var(--border)]">
+              <div class="font-semibold mb-1">필수 기본 물성 (5개)</div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">E [GPa]</span>
+                  <input id="cmE" type="number" step="1" min="1" value="205" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">포아송비 ν</span>
+                  <input id="cmNu" type="number" step="0.01" min="0.05" max="0.49" value="0.30" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">밀도 ρ [kg/m³]</span>
+                  <input id="cmRho" type="number" step="50" min="500" value="7850" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">항복 σ_y [MPa]</span>
+                  <input id="cmSy" type="number" step="5" min="20" value="235" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="col-span-2 space-y-0.5"><span class="text-[var(--muted-foreground)] block">파단 연신율 ε_f [-] (강재 0.25~0.35, 알루미늄 0.14~0.18)</span>
+                  <input id="cmEf" type="number" step="0.01" min="0.03" max="1.0" value="0.30" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+              </div>
+            </div>
+            <div class="pt-1 border-t border-[var(--border)]">
+              <div class="font-semibold mb-1">선택 물성 (모르면 K=0 / 속도효과 해제)</div>
+              <div class="grid grid-cols-2 gap-2">
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">경화 K [MPa]</span>
+                  <input id="cmK" type="number" step="10" min="0" value="320" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">경화지수 n</span>
+                  <input id="cmN" type="number" step="0.01" min="0.05" max="1.0" value="0.28" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">CS D [s⁻¹]</span>
+                  <input id="cmD" type="number" step="1" min="0.1" value="40.4" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+                <label class="space-y-0.5"><span class="text-[var(--muted-foreground)] block">CS q</span>
+                  <input id="cmQ" type="number" step="0.5" min="0.5" value="5.0" class="w-full px-2 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" /></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dual Slider + Editable Number Inputs -->
+          <div class="space-y-2 text-xs">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>튜브 초기 내경 D_i0</span>
+                <div class="flex items-center gap-1">
+                  <input id="numDi" type="number" step="1" min="5" value="45" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">mm</span>
+                </div>
+              </div>
+              <input id="slDi" type="range" min="15" max="300" step="1" value="45" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>튜브 벽두께 t_0</span>
+                <div class="flex items-center gap-1">
+                  <input id="numT0" type="number" step="0.1" min="0.3" value="1.5" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">mm</span>
+                </div>
+              </div>
+              <input id="slT0" type="range" min="0.5" max="20" step="0.1" value="1.5" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>확관비 <span id="lblDmHint" class="text-[var(--muted-foreground)]"></span></span>
+                <div class="flex items-center gap-1">
+                  <input id="numExp" type="number" step="0.5" min="1" max="50" value="12.5" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">%</span>
+                </div>
+              </div>
+              <input id="slExp" type="range" min="2" max="35" step="0.5" value="12.5" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>테이퍼 반각 α</span>
+                <div class="flex items-center gap-1">
+                  <input id="numAlpha" type="number" step="0.5" min="2" max="65" value="25.0" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">°</span>
+                </div>
+              </div>
+              <input id="slAlpha" type="range" min="3" max="45" step="0.5" value="25.0" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>유효 스트로크 L_stroke</span>
+                <div class="flex items-center gap-1">
+                  <input id="numStroke" type="number" step="10" min="20" value="450" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">mm</span>
+                </div>
+              </div>
+              <input id="slStroke" type="range" min="50" max="1200" step="10" value="450" class="w-full" />
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>마찰계수 μ</span>
+                <div class="flex items-center gap-1">
+                  <input id="numMu" type="number" step="0.01" min="0" max="0.6" value="0.12" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">-</span>
+                </div>
+              </div>
+              <input id="slMu" type="range" min="0.00" max="0.35" step="0.01" value="0.12" class="w-full" />
+            </div>
+
+            <div class="grid grid-cols-2 gap-3 pt-1">
+              <div>
+                <div class="flex items-center justify-between gap-1">
+                  <span>병렬 수량 N</span>
+                  <input id="numNpar" type="number" step="1" min="1" value="1" class="w-14 px-1 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                </div>
+                <input id="slNpar" type="range" min="1" max="16" step="1" value="1" class="w-full" />
+              </div>
+              <label class="flex items-center gap-2 pt-3 cursor-pointer">
+                <input id="chkRate" type="checkbox" checked class="accent-[var(--primary)]" />
+                <span>변형률 속도효과</span>
+              </label>
+            </div>
+          </div>
+        </div>
+
+        <!-- 2. Static Load & Dynamic Shock Input Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">2. 정적 하중 &amp; 동적 충격 파형</h2>
+            <div class="flex rounded-md border border-[var(--border)] overflow-hidden text-xs">
+              <button id="modeBase" class="px-2.5 py-1 font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]">지반 가속도</button>
+              <button id="modeImpact" class="px-2.5 py-1 font-medium cursor-pointer bg-transparent text-[var(--muted-foreground)]">외부 충돌</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5 text-xs">
+            <!-- Mass -->
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span>보호 질량 m</span>
+                <div class="flex items-center gap-1">
+                  <input id="numMass" type="number" step="50" min="1" value="1000" class="w-24 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                  <span class="text-[var(--muted-foreground)]">kg</span>
+                </div>
+              </div>
+              <input id="slMass" type="range" min="50" max="20000" step="50" value="1000" class="w-full" />
+            </div>
+
+            <!-- Static Deadweight / Operational Load Block -->
+            <div class="p-2.5 rounded-md border border-[var(--border)] bg-[var(--background)] space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-bold">정적 하중 지지 검토</span>
+                <span id="lblStaticTotal" class="font-mono font-semibold tabular-nums">9.81 kN</span>
+              </div>
+              <div class="grid grid-cols-3 gap-2">
+                <label class="space-y-0.5">
+                  <span class="text-[var(--muted-foreground)] block">자중 배수 [g]</span>
+                  <input id="inStaticG" type="number" step="0.1" min="0" value="1.0" class="w-full px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" />
+                </label>
+                <label class="space-y-0.5">
+                  <span class="text-[var(--muted-foreground)] block">추가 정하중 [kN]</span>
+                  <input id="inStaticExtra" type="number" step="1" min="0" value="0" class="w-full px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" />
+                </label>
+                <label class="space-y-0.5">
+                  <span class="text-[var(--muted-foreground)] block">요구 미발동 SF</span>
+                  <input id="inStaticReqSF" type="number" step="0.05" min="1.0" value="1.25" class="w-full px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] tabular-nums" />
+                </label>
+              </div>
+              <div id="staticSummaryLine" class="text-xs leading-relaxed tabular-nums"></div>
+            </div>
+
+            <!-- Base Acceleration Controls -->
+            <div id="baseControls" class="space-y-2.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[var(--muted-foreground)]">가속도 파형</span>
+                <select id="selPulse" class="flex-1 text-xs px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] text-[var(--foreground)]">
+                  <option value="rect">직사각형 스텝 펄스 (Rect Step)</option>
+                  <option value="half_sine">반정현파 (Half-Sine)</option>
+                  <option value="haversine">해버사인 (Haversine)</option>
+                  <option value="triangle">단일 삼각파 (Single Triangle)</option>
+                  <option value="double_sine">더블 사인파 (Double Sine — 개별 피크)</option>
+                  <option value="double_triangle">더블 삼각파 (Double Triangle — 개별 피크)</option>
+                  <option value="triple_triangle">트리플 삼각파 (Triple Triangle — 개별 피크)</option>
+                </select>
+              </div>
+
+              <!-- Single-lobe controls -->
+              <div id="singleLobeControls" class="space-y-2">
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span>지반 피크 가속도 a_g</span>
+                    <div class="flex items-center gap-1">
+                      <input id="numAg" type="number" step="0.5" min="0.1" value="10.0" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                      <span class="text-[var(--muted-foreground)]">g</span>
+                    </div>
+                  </div>
+                  <input id="slAg" type="range" min="1" max="60" step="0.5" value="10.0" class="w-full" />
+                </div>
+                <div>
+                  <div class="flex items-center justify-between gap-2">
+                    <span>펄스 지속시간 Δt</span>
+                    <div class="flex items-center gap-1">
+                      <input id="numDt" type="number" step="1" min="1" value="50" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                      <span class="text-[var(--muted-foreground)]">ms</span>
+                    </div>
+                  </div>
+                  <input id="slDt" type="range" min="5" max="400" step="5" value="50" class="w-full" />
+                </div>
+                <div id="singleTriRatioRow" class="hidden flex items-center justify-between gap-2">
+                  <span class="text-[var(--muted-foreground)]">삼각파 정점 위치비 r (0.5=대칭)</span>
+                  <input id="inTriR" type="number" step="0.05" min="0.05" max="0.95" value="0.50" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                </div>
+              </div>
+
+              <!-- Multi-lobe per-peak editor -->
+              <div id="multiLobeEditor" class="hidden rounded-md border border-[var(--border)] bg-[var(--background)] p-2.5 space-y-2">
+                <div class="flex flex-wrap items-center justify-between gap-1">
+                  <span class="font-bold">개별 피크(Lobe) 크기 · 시간 설정</span>
+                  <label class="flex items-center gap-1.5 cursor-pointer">
+                    <input id="chkBidir" type="checkbox" checked class="accent-[var(--primary)]" />
+                    <span>양방향 대향 패드</span>
+                  </label>
+                </div>
+                <div class="flex flex-wrap gap-1.5">
+                  <button id="presetSym" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">대칭 (+/−)</button>
+                  <button id="presetDecay" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">감쇠 비대칭 (+10/−7/+4)</button>
+                  <button id="presetUni" class="px-2 py-0.5 rounded border border-[var(--border)] bg-[var(--card)] cursor-pointer">동방향 (+/+)</button>
+                </div>
+                <div id="lobeRows" class="space-y-1.5"></div>
+                <div id="lobeSummary" class="text-[var(--muted-foreground)] tabular-nums"></div>
+              </div>
+            </div>
+
+            <!-- External Impact Controls -->
+            <div id="impactControls" class="space-y-2 hidden">
+              <div>
+                <div class="flex items-center justify-between gap-2">
+                  <span>초기 충돌 속도 v_0</span>
+                  <div class="flex items-center gap-1">
+                    <input id="numV0" type="number" step="0.2" min="0.1" value="5.0" class="w-20 px-1.5 py-0.5 text-right font-mono rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+                    <span class="text-[var(--muted-foreground)]">m/s</span>
+                  </div>
+                </div>
+                <input id="slV0" type="range" min="0.5" max="30" step="0.2" value="5.0" class="w-full" />
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3. Space-Constrained Recommendation Controls Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+          <h2 class="text-sm font-bold">3. 제한 공간 &amp; 목표 성능 → 추천 설계 탐색</h2>
+          <div class="grid grid-cols-3 gap-2 text-xs">
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)] block">허용 외경 D_max</span>
+              <input id="envMaxOD" type="number" step="5" min="25" value="120"
+                     class="w-full px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)] block">허용 길이 L_max</span>
+              <input id="envMaxLen" type="number" step="10" min="100" value="500"
+                     class="w-full px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+            </label>
+            <label class="space-y-1">
+              <span class="text-[var(--muted-foreground)] block">목표 가속도 [g]</span>
+              <input id="optMaxG" type="number" step="0.5" min="0.5" value="3.5"
+                     class="w-full px-2 py-1.5 rounded border border-[var(--border)] bg-[var(--background)] tabular-nums" />
+            </label>
+          </div>
+          <p class="text-xs text-[var(--muted-foreground)]">
+            ※ 확관 외경 ≤ D_max, 유효 스트로크 = L_max − 50 mm, 정적 하중 미발동(SF_static) 및 4대 좌굴/파단 안전율을 모두 만족하는 3가지 추천 형상을 탐색합니다.
+          </p>
+          <button id="btnRecommend" class="w-full py-2 rounded-md text-xs font-bold cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)] hover:opacity-90">
+            제한 공간 내 추천 설계 형상 3종 생성
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Visuals Column (8 cols) -->
+      <div class="lg:col-span-8 space-y-4">
+
+        <!-- Recommended Designs Strip -->
+        <div id="recPanel" class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">제한 공간 기반 추천 설계 형상 (클릭하여 단면도 및 그래프에 즉시 적용)</h2>
+            <span id="recDiag" class="text-xs text-[var(--muted-foreground)]">계산 중...</span>
+          </div>
+          <div id="recGrid" class="grid grid-cols-1 md:grid-cols-3 gap-3"></div>
+        </div>
+
+        <!-- Cross-Section Card -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-4 space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="text-sm font-bold">실시간 파라메트릭 단면도 (전체 축단면 + 테이퍼 진입부 확대)</h2>
+            <label class="flex items-center gap-2 text-xs text-[var(--muted-foreground)] cursor-pointer">
+              <input id="chkShowDeformed" type="checkbox" checked class="accent-[var(--primary)]" />
+              <span>충격 후 최대 변형 위치 표시</span>
+            </label>
+          </div>
+          <div class="w-full overflow-x-auto">
+            <svg id="svgCrossSection" viewBox="0 0 820 270" class="w-full h-auto block"></svg>
+          </div>
+        </div>
+
+        <!-- 2x2 Charts Grid -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs font-bold">가속도 응답 (입력 파형 vs 보호 질량)</h3>
+              <span id="lblAccelInfo" class="text-xs text-[var(--muted-foreground)] tabular-nums"></span>
+            </div>
+            <svg id="svgAccel" viewBox="0 0 400 220" class="w-full h-auto block"></svg>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs font-bold">힘-변위 선도 F(z) &amp; 동적 히스테리시스</h3>
+              <span id="lblForceInfo" class="text-xs text-[var(--muted-foreground)] tabular-nums"></span>
+            </div>
+            <svg id="svgForce" viewBox="0 0 400 220" class="w-full h-auto block"></svg>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-1.5">
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs font-bold">테이퍼 각도 α 트레이드오프 (마찰 vs 굽힘)</h3>
+              <span id="lblAlphaInfo" class="text-xs text-[var(--muted-foreground)] tabular-nums"></span>
+            </div>
+            <svg id="svgAlpha" viewBox="0 0 400 220" class="w-full h-auto block"></svg>
+          </div>
+
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-lg p-3.5 space-y-2">
+            <div class="flex justify-between items-center">
+              <h3 class="text-xs font-bold">안전율 (정적 지지 + 구조 건전성 4종) &amp; 힘 분해</h3>
+              <span id="lblSfStatus" class="text-xs font-semibold"></span>
+            </div>
+            <div id="sfBars" class="space-y-1.5 pt-0.5"></div>
+            <div class="pt-2 border-t border-[var(--border)] space-y-1">
+              <div class="text-xs text-[var(--muted-foreground)]">정상 확관력 성분 비중 (Hoop / Friction / Bending)</div>
+              <div id="decompBar" class="w-full h-4 rounded overflow-hidden flex border border-[var(--border)]"></div>
+              <div id="decompLegend" class="flex flex-wrap justify-between text-xs text-[var(--muted-foreground)] tabular-nums"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+const G_STD = 9.80665;
+const MATERIALS = {
+  S235:   { name: "S235 Mild Steel",   E: 205e9, nu: 0.30, rho: 7850, sy: 235e6, K: 320e6, n: 0.28, ef: 0.30, D: 40.4, q: 5.0 },
+  S355:   { name: "S355 Steel",        E: 210e9, nu: 0.30, rho: 7850, sy: 355e6, K: 350e6, n: 0.25, ef: 0.25, D: 40.4, q: 5.0 },
+  STS304: { name: "STS304 Stainless",  E: 193e9, nu: 0.29, rho: 8000, sy: 240e6, K: 780e6, n: 0.45, ef: 0.40, D: 100.0, q: 10.0 },
+  Al6061: { name: "Al 6061-T6",        E: 69e9,  nu: 0.33, rho: 2700, sy: 275e6, K: 120e6, n: 0.20, ef: 0.14, D: 6500.0, q: 4.0 },
+  Al6063: { name: "Al 6063-T5",        E: 69e9,  nu: 0.33, rho: 2700, sy: 165e6, K: 110e6, n: 0.22, ef: 0.18, D: 6500.0, q: 4.0 },
+};
+
+let loadMode = "base";
+let lastRecommendations = [];
+
+// Individual lobe states for multi-lobe waveforms
+const lobeState = {
+  double_sine:     [{ a: 10.0, dt: 25, r: 0.5 }, { a: -7.0, dt: 35, r: 0.5 }],
+  double_triangle: [{ a: 10.0, dt: 25, r: 0.5 }, { a: -7.0, dt: 35, r: 0.5 }],
+  triple_triangle: [{ a: 10.0, dt: 20, r: 0.5 }, { a: -7.0, dt: 25, r: 0.5 }, { a: 4.0, dt: 20, r: 0.5 }],
+};
+
+function getThemeColors() {
+  const s = getComputedStyle(document.documentElement);
+  const g = (v, fb) => (s.getPropertyValue(v) || "").trim() || fb;
+  return {
+    fg: g("--foreground", "#111827"),
+    muted: g("--muted-foreground", "#6b7280"),
+    border: g("--border", "#d1d5db"),
+    card: g("--card", "#ffffff"),
+    bg: g("--background", "#f9fafb"),
+    c1: g("--chart-1", "#2563eb"),
+    c2: g("--chart-2", "#f97316"),
+    c3: g("--chart-3", "#10b981"),
+    c4: g("--chart-4", "#8b5cf6"),
+    c5: g("--chart-5", "#ef4444"),
+    success: g("--success", "#16a34a"),
+    warning: g("--warning", "#d97706"),
+    error: g("--error", "#dc2626"),
+  };
+}
+
+// --- Dual Slider <-> Number Sync with Auto-Expanding Max ---
+const SLIDER_PAIRS = [
+  { sl: "slDi", num: "numDi", maxIn: "maxDi", minVal: 5 },
+  { sl: "slT0", num: "numT0", maxIn: "maxT0", minVal: 0.3 },
+  { sl: "slExp", num: "numExp", maxIn: null, minVal: 1 },
+  { sl: "slAlpha", num: "numAlpha", maxIn: null, minVal: 2 },
+  { sl: "slStroke", num: "numStroke", maxIn: "maxStroke", minVal: 20 },
+  { sl: "slMu", num: "numMu", maxIn: null, minVal: 0 },
+  { sl: "slNpar", num: "numNpar", maxIn: "maxNpar", minVal: 1 },
+  { sl: "slMass", num: "numMass", maxIn: "maxMass", minVal: 1 },
+  { sl: "slAg", num: "numAg", maxIn: "maxAg", minVal: 0.1 },
+  { sl: "slDt", num: "numDt", maxIn: "maxDt", minVal: 1 },
+  { sl: "slV0", num: "numV0", maxIn: "maxV0", minVal: 0.1 },
+];
+
+function setPairValue(slId, numId, val) {
+  const sl = document.getElementById(slId);
+  const num = document.getElementById(numId);
+  if (val > parseFloat(sl.max)) sl.max = String(Math.ceil(val * 1.25));
+  if (val < parseFloat(sl.min)) sl.min = String(Math.max(0, val));
+  sl.value = String(val);
+  num.value = String(val);
+}
+
+SLIDER_PAIRS.forEach(({ sl, num, maxIn, minVal }) => {
+  const slEl = document.getElementById(sl);
+  const numEl = document.getElementById(num);
+  slEl.addEventListener("input", () => {
+    numEl.value = slEl.value;
+    renderAll();
+  });
+  numEl.addEventListener("input", () => {
+    const v = parseFloat(numEl.value);
+    if (!Number.isFinite(v) || v < minVal) return;
+    if (v > parseFloat(slEl.max)) {
+      const nextMax = Math.ceil(v * 1.25);
+      slEl.max = String(nextMax);
+      if (maxIn) document.getElementById(maxIn).value = String(nextMax);
+    }
+    if (v < parseFloat(slEl.min)) slEl.min = String(v);
+    slEl.value = String(v);
+    renderAll();
+  });
+  if (maxIn) {
+    document.getElementById(maxIn).addEventListener("input", () => {
+      const m = parseFloat(document.getElementById(maxIn).value);
+      if (Number.isFinite(m) && m > parseFloat(slEl.min)) {
+        slEl.max = String(m);
+        if (parseFloat(slEl.value) > m) { slEl.value = String(m); numEl.value = String(m); }
+        renderAll();
+      }
+    });
+  }
+});
+
+// --- Multi-Lobe Editor Rendering ---
+function isMultiPulse(type) {
+  return type === "double_sine" || type === "double_triangle" || type === "triple_triangle";
+}
+
+function renderLobeEditor() {
+  const pType = document.getElementById("selPulse").value;
+  const singleBox = document.getElementById("singleLobeControls");
+  const multiBox = document.getElementById("multiLobeEditor");
+  const triRatioRow = document.getElementById("singleTriRatioRow");
+
+  if (!isMultiPulse(pType)) {
+    singleBox.classList.remove("hidden");
+    multiBox.classList.add("hidden");
+    if (pType === "triangle") triRatioRow.classList.remove("hidden");
+    else triRatioRow.classList.add("hidden");
+    return;
+  }
+
+  singleBox.classList.add("hidden");
+  multiBox.classList.remove("hidden");
+  const lobes = lobeState[pType];
+  const isTri = pType !== "double_sine";
+  const wrap = document.getElementById("lobeRows");
+  wrap.innerHTML = "";
+
+  lobes.forEach((lb, idx) => {
+    const row = document.createElement("div");
+    row.className = isTri ? "grid grid-cols-3 gap-1.5 items-center" : "grid grid-cols-2 gap-1.5 items-center";
+    row.innerHTML = `
+      <label class="space-y-0.5">
+        <span class="text-[var(--muted-foreground)] block">${idx + 1}차 피크 A${idx + 1} [g]</span>
+        <input data-lobe="${idx}" data-field="a" type="number" step="0.5" value="${lb.a}"
+               class="w-full px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono tabular-nums" />
+      </label>
+      <label class="space-y-0.5">
+        <span class="text-[var(--muted-foreground)] block">${idx + 1}차 시간 Δt${idx + 1} [ms]</span>
+        <input data-lobe="${idx}" data-field="dt" type="number" step="1" min="1" value="${lb.dt}"
+               class="w-full px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono tabular-nums" />
+      </label>
+      ${isTri ? `
+      <label class="space-y-0.5">
+        <span class="text-[var(--muted-foreground)] block">정점비 r${idx + 1}</span>
+        <input data-lobe="${idx}" data-field="r" type="number" step="0.05" min="0.05" max="0.95" value="${lb.r}"
+               class="w-full px-1.5 py-1 rounded border border-[var(--border)] bg-[var(--card)] font-mono tabular-nums" />
+      </label>` : ""}`;
+    wrap.appendChild(row);
+  });
+
+  wrap.querySelectorAll("input[data-lobe]").forEach(inp => {
+    inp.addEventListener("input", () => {
+      const idx = parseInt(inp.getAttribute("data-lobe"), 10);
+      const fld = inp.getAttribute("data-field");
+      const v = parseFloat(inp.value);
+      if (!Number.isFinite(v)) return;
+      if (fld === "dt" && v <= 0) return;
+      if (fld === "r" && (v < 0.02 || v > 0.98)) return;
+      lobeState[pType][idx][fld] = v;
+      renderAll();
+    });
+  });
+}
+
+// --- Custom Material Helpers ---
+function populateCustomInputs(mat) {
+  document.getElementById("cmName").value = mat.name;
+  document.getElementById("cmE").value = (mat.E / 1e9).toFixed(1);
+  document.getElementById("cmNu").value = mat.nu.toFixed(2);
+  document.getElementById("cmRho").value = mat.rho.toFixed(0);
+  document.getElementById("cmSy").value = (mat.sy / 1e6).toFixed(0);
+  document.getElementById("cmEf").value = mat.ef.toFixed(2);
+  document.getElementById("cmK").value = (mat.K / 1e6).toFixed(0);
+  document.getElementById("cmN").value = mat.n.toFixed(2);
+  document.getElementById("cmD").value = mat.D.toFixed(1);
+  document.getElementById("cmQ").value = mat.q.toFixed(1);
+}
+
+function readCustomMaterial() {
+  return {
+    name: (document.getElementById("cmName").value || "Custom").trim(),
+    E: Math.max(1, parseFloat(document.getElementById("cmE").value) || 205) * 1e9,
+    nu: Math.min(0.49, Math.max(0.05, parseFloat(document.getElementById("cmNu").value) || 0.30)),
+    rho: Math.max(100, parseFloat(document.getElementById("cmRho").value) || 7850),
+    sy: Math.max(10, parseFloat(document.getElementById("cmSy").value) || 235) * 1e6,
+    ef: Math.max(0.02, parseFloat(document.getElementById("cmEf").value) || 0.25),
+    K: Math.max(0, parseFloat(document.getElementById("cmK").value) || 0) * 1e6,
+    n: Math.max(0.05, parseFloat(document.getElementById("cmN").value) || 0.25),
+    D: Math.max(0.1, parseFloat(document.getElementById("cmD").value) || 40.4),
+    q: Math.max(0.5, parseFloat(document.getElementById("cmQ").value) || 5.0),
+  };
+}
+
+// --- Core Physics ---
+function slabFactor(B, eps) {
+  if (eps <= 0) return 0;
+  const x = B * eps;
+  if (Math.abs(B) < 1e-8 || Math.abs(x) < 1e-8) {
+    return (1 + B) * eps * (1 - 0.5 * x + (x * x) / 6 - (x * x * x) / 24);
+  }
+  return (1 + B) * (-Math.expm1(-x)) / B;
+}
+
+function forceComponents(p, mat, r_m_active, alphaRad) {
+  const r_i0 = 0.5 * p.di;
+  if (r_m_active <= r_i0) return { fh: 0, ff: 0, fb: 0, s0: mat.sy };
+  const R0 = r_i0 + 0.5 * p.t0;
+  const R1 = r_m_active + 0.5 * p.t0;
+  const eps = Math.log(R1 / R0);
+  const s0 = mat.K > 0 ? mat.sy + (mat.K / (mat.n + 1)) * Math.pow(eps, mat.n) : mat.sy;
+  const A0_single = Math.PI * (Math.pow(r_i0 + p.t0, 2) - r_i0 * r_i0);
+  const A0_tot = p.nPar * A0_single;
+
+  const B = p.mu / Math.tan(alphaRad);
+  const fh = A0_tot * s0 * eps;
+  const fhf = A0_tot * s0 * slabFactor(B, eps);
+  const ff = Math.max(0, fhf - fh);
+
+  const Rm = 0.5 * (R0 + R1);
+  const lb = Math.sqrt(Rm * p.t0);
+  const dR = R1 - R0;
+  const sh = Math.sin(0.5 * alphaRad);
+  const psi = (dR / Math.hypot(dR, lb * sh)) * sh;
+  const Mp = s0 * p.t0 * p.t0 * 0.25;
+  const fb = p.nPar * 2 * Math.PI * (R0 + R1) * Mp * (2 * psi / lb);
+  return { fh, ff, fb, s0 };
+}
+
+function buildAbsorber(p, mat) {
+  const r_i0 = 0.5 * p.di;
+  const r_o0 = r_i0 + p.t0;
+  const R0 = r_i0 + 0.5 * p.t0;
+  const r_m = 0.5 * p.di * (1 + p.expRatio);
+  const R1 = r_m + 0.5 * p.t0;
+  const expandedOD = 2 * (r_m + p.t0);
+  const alpha = p.alphaDeg * Math.PI / 180;
+  const L_cone = (r_m - r_i0) / Math.tan(alpha);
+  const L_tube = p.stroke + 0.05;
+  const A0_single = Math.PI * (r_o0 * r_o0 - r_i0 * r_i0);
+  const A0_tot = p.nPar * A0_single;
+  const k_e = A0_tot * mat.E / L_tube;
+  const mass_tube = A0_tot * mat.rho * L_tube;
+
+  const ss = forceComponents(p, mat, r_m, alpha);
+  const F_ss = ss.fh + ss.ff + ss.fb;
+  const F_ss_s = F_ss / p.nPar;
+
+  const eps_hoop = Math.log(R1 / R0);
+  const eps_inner = Math.log(r_m / r_i0);
+  const SF_yield = (A0_single * mat.sy) / F_ss_s;
+  const I_s = 0.25 * Math.PI * (Math.pow(r_o0, 4) - Math.pow(r_i0, 4));
+  const P_euler_el = Math.PI * Math.PI * mat.E * I_s / (L_tube * L_tube);
+  const sig_e = P_euler_el / A0_single;
+  const P_col = sig_e > 0.5 * mat.sy
+    ? A0_single * mat.sy * (1 - mat.sy / (4 * sig_e))
+    : P_euler_el;
+  const SF_euler = P_col / F_ss_s;
+  const gamma_k = 1 - 0.901 * (1 - Math.exp(-Math.sqrt(R0 / p.t0) / 16));
+  const sig_cr = Math.min(gamma_k * mat.E / Math.sqrt(3 * (1 - mat.nu * mat.nu)) * (p.t0 / R0), mat.sy);
+  const SF_local = (A0_single * sig_cr) / F_ss_s;
+  const SF_duct = mat.ef / eps_inner;
+  const minSF = Math.min(SF_yield, SF_euler, SF_local, SF_duct);
+
+  const epsRateFactor = Math.tan(alpha) * (eps_hoop / Math.max(R1 - R0, 1e-12));
+
+  function envForce(x, v) {
+    if (x <= 0) return 0;
+    let daf = 1.0;
+    if (p.rateEffect && v > 0) {
+      const ed = v * epsRateFactor;
+      if (ed > 0) daf = 1.0 + Math.pow(ed / mat.D, 1.0 / mat.q);
+    }
+    let fBase = F_ss;
+    if (x < L_cone) {
+      const rAct = r_i0 + x * Math.tan(alpha);
+      const c = forceComponents(p, mat, rAct, alpha);
+      fBase = c.fh + c.ff + c.fb;
+    }
+    let f = fBase * daf;
+    if (x > p.stroke) f += k_e * (x - p.stroke);
+    return f;
+  }
+
+  function evalStatic(fStaticN, reqTrigSF = 1.25) {
+    if (fStaticN <= 0) {
+      return { fStaticN: 0, sfTrig: Infinity, sfYield: Infinity, sfBuckle: Infinity, deflMm: 0, stressMPa: 0, isSafe: true };
+    }
+    const sfTrig = F_ss / fStaticN;
+    const sfYield = SF_yield * sfTrig;
+    const sfBuckle = SF_euler * sfTrig;
+    const sfLocal = SF_local * sfTrig;
+    const deflMm = (fStaticN / k_e) * 1e3;
+    const stressMPa = (fStaticN / A0_tot) * 1e-6;
+    const isSafe = sfTrig >= reqTrigSF && sfYield >= 1.5 && sfBuckle >= 1.5 && sfLocal >= 1.5;
+    return { fStaticN, sfTrig, sfYield, sfBuckle, sfLocal, deflMm, stressMPa, isSafe };
+  }
+
+  let bestA = 15, bestF = Infinity;
+  for (let a = 3; a <= 45; a += 0.5) {
+    const c = forceComponents(p, mat, r_m, a * Math.PI / 180);
+    const ft = c.fh + c.ff + c.fb;
+    if (ft < bestF) { bestF = ft; bestA = a; }
+  }
+
+  const coneFits = L_cone < p.stroke;
+  const feasible = SF_yield >= 1 && SF_euler >= 1 && SF_local >= 1 && SF_duct >= 1 && coneFits;
+  return {
+    p, mat, r_i0, r_o0, R0, r_m, R1, expandedOD, alpha, L_cone, L_tube, k_e, mass_tube,
+    F_hoop: ss.fh, F_fric: ss.ff, F_bend: ss.fb, F_ss,
+    SF_yield, SF_euler, SF_local, SF_duct, minSF, coneFits, feasible,
+    alphaOpt: bestA, F_at_opt: bestF, envForce, evalStatic
+  };
+}
+
+function unitTri(s, r = 0.5) {
+  const rr = Math.min(0.99, Math.max(0.01, r));
+  return s <= rr ? s / rr : (1 - s) / (1 - rr);
+}
+
+function evalPulseAccelG(load, t) {
+  if (t < 0) return 0;
+  const pType = load.pulse;
+  if (isMultiPulse(pType)) {
+    const lobes = load.lobes;
+    let elapsed = 0;
+    const isSine = pType === "double_sine";
+    for (let i = 0; i < lobes.length; i++) {
+      const lb = lobes[i];
+      const dur = lb.dt * 1e-3;
+      if (t < elapsed + dur) {
+        const u = (t - elapsed) / dur;
+        const sh = isSine ? Math.sin(Math.PI * u) : unitTri(u, lb.r);
+        return lb.a * sh;
+      }
+      elapsed += dur;
+    }
+    return 0;
+  }
+  if (t >= load.dur) return 0;
+  const u = t / load.dur;
+  if (pType === "rect") return load.ag;
+  if (pType === "half_sine") return load.ag * Math.sin(Math.PI * u);
+  if (pType === "haversine") return load.ag * 0.5 * (1 - Math.cos(2 * Math.PI * u));
+  if (pType === "triangle") return load.ag * unitTri(u, load.triR);
+  return 0;
+}
+
+function pulseMeta(load) {
+  const pType = load.pulse;
+  if (isMultiPulse(pType)) {
+    const factor = pType === "double_sine" ? (2 / Math.PI) : 0.5;
+    let totalDur = 0, minLobeDur = Infinity, vCum = 0, vPeak = 0, maxAbsG = 0;
+    load.lobes.forEach(lb => {
+      const d = lb.dt * 1e-3;
+      totalDur += d;
+      if (d < minLobeDur) minLobeDur = d;
+      maxAbsG = Math.max(maxAbsG, Math.abs(lb.a));
+      vCum += lb.a * G_STD * d * factor;
+      vPeak = Math.max(vPeak, Math.abs(vCum));
+    });
+    return { totalDur, minLobeDur, vPeak, vNet: vCum, maxAbsG };
+  }
+  const factor = pType === "rect" ? 1.0 : (pType === "half_sine" ? 2 / Math.PI : 0.5);
+  const vNet = load.ag * G_STD * load.dur * factor;
+  return { totalDur: load.dur, minLobeDur: load.dur, vPeak: Math.abs(vNet), vNet, maxAbsG: Math.abs(load.ag) };
+}
+
+function evalUniPad(ab, z, v, xpl) {
+  const ke = ab.k_e;
+  const L = ab.p.stroke;
+  if (z <= xpl) return [0, xpl];
+  const ft = ke * (z - xpl);
+  if (z <= L) {
+    const fd = ab.envForce(z, Math.max(v, 0));
+    if (ft <= fd) return [ft, xpl];
+    return [fd, Math.max(xpl, z - fd / ke)];
+  }
+  const fLim = ab.envForce(L, 0);
+  const xpCap = Math.max(0, L - fLim / ke);
+  const xpNew = Math.max(xpl, xpCap);
+  const fEl = fLim + ke * (z - L);
+  if (v < 0) return [Math.max(0, fEl), xpNew];
+  return [Math.max(fEl, ab.envForce(z, Math.max(v, 0))), xpNew];
+}
+
+function evalPad(ab, z, v, xpPos, xpNeg, bidir) {
+  if (!bidir) {
+    const [fp, xpn] = evalUniPad(ab, z, v, xpPos);
+    return [fp, xpn, xpNeg];
+  }
+  const [fp, xpp] = evalUniPad(ab, z, v, xpPos);
+  const [fn, xpn] = evalUniPad(ab, -z, -v, xpNeg);
+  return [fp - fn, xpp, xpn];
+}
+
+function simulate(ab, load, fast = false) {
+  const m = load.mass;
+  const meta = pulseMeta(load);
+  const bidir = load.mode === "base" && isMultiPulse(load.pulse) && load.bidir;
+  let tEnd, v0 = 0;
+  if (load.mode === "base") {
+    const aPad = Math.max(ab.F_ss / m, 0.25 * G_STD);
+    tEnd = Math.min(2.5, Math.max(meta.totalDur + 1.45 * (meta.vPeak / aPad) + 0.03, 0.14));
+  } else {
+    v0 = load.v0;
+    const aPad = Math.max(ab.F_ss / m, 0.5 * G_STD);
+    tEnd = Math.min(2.5, Math.max(1.55 * (v0 / aPad) + 0.02, 0.08));
+  }
+
+  const omegaE = Math.sqrt(ab.k_e / m);
+  const tEl = 2 * Math.PI / omegaE;
+  let dt = Math.min(tEl / (fast ? 22 : 36), tEnd / (fast ? 240 : 420));
+  if (load.mode === "base") dt = Math.min(dt, meta.minLobeDur / (fast ? 35 : 65));
+  const maxSteps = fast ? 3800 : 14000;
+  let nSteps = Math.min(maxSteps, Math.max(120, Math.ceil(tEnd / dt)));
+  dt = tEnd / nSteps;
+
+  const inG = (t) => load.mode === "base" ? evalPulseAccelG(load, t) : 0;
+  const drive = (t) => load.mode === "base" ? m * inG(t) * G_STD : 0;
+
+  let z = 0, v = v0, xpPos = 0, xpNeg = 0;
+  let eIn = 0.5 * m * v0 * v0, ePad = 0;
+  let peakStroke = 0, peakForce = 0, peakMassG = 0, maxErr = 0, maxScale = Math.max(eIn, 1e-6);
+
+  const stride = fast ? Math.max(1, nSteps) : Math.max(1, Math.floor(nSteps / 340));
+  const ts = [], zs = [], fs = [], ags = [], ams = [];
+  if (!fast) { ts.push(0); zs.push(0); fs.push(0); ags.push(inG(0)); ams.push(0); }
+
+  for (let i = 0; i < nSteps; i++) {
+    const ti = i * dt, th = ti + 0.5 * dt, tn = (i + 1) * dt;
+    const stg = (te, ze, ve) => {
+      const fp = evalPad(ab, ze, ve, xpPos, xpNeg, bidir)[0];
+      const dv = drive(te);
+      return [(dv - fp) / m, fp, dv];
+    };
+    const v1 = v; const [k1v, f1, d1] = stg(ti, z, v1);
+    const v2 = v + 0.5 * dt * k1v; const [k2v, f2, d2] = stg(th, z + 0.5 * dt * v1, v2);
+    const v3 = v + 0.5 * dt * k2v; const [k3v, f3, d3] = stg(th, z + 0.5 * dt * v2, v3);
+    const v4 = v + dt * k3v; const [k4v, f4, d4] = stg(tn, z + dt * v3, v4);
+
+    z += (dt / 6) * (v1 + 2 * v2 + 2 * v3 + v4);
+    v += (dt / 6) * (k1v + 2 * k2v + 2 * k3v + k4v);
+    const [fn, xpp, xpn] = evalPad(ab, z, v, xpPos, xpNeg, bidir);
+    xpPos = xpp; xpNeg = xpn;
+
+    ePad += (dt / 6) * (f1 * v1 + 2 * f2 * v2 + 2 * f3 * v3 + f4 * v4);
+    eIn  += (dt / 6) * (d1 * v1 + 2 * d2 * v2 + 2 * d3 * v3 + d4 * v4);
+    const ke = 0.5 * m * v * v;
+    maxScale = Math.max(maxScale, Math.abs(eIn), Math.abs(ePad + ke));
+    maxErr = Math.max(maxErr, Math.abs(eIn - (ePad + ke)));
+
+    const amG = load.mode === "base" ? fn / (m * G_STD) : (d4 - fn) / (m * G_STD);
+    const zCheck = bidir ? Math.abs(z) : Math.max(z, 0);
+    if (zCheck > peakStroke) peakStroke = zCheck;
+    if (Math.abs(fn) > peakForce) peakForce = Math.abs(fn);
+    if (Math.abs(amG) > peakMassG) peakMassG = Math.abs(amG);
+
+    if (!fast && ((i + 1) % stride === 0 || i === nSteps - 1)) {
+      ts.push(tn); zs.push(z); fs.push(fn); ags.push(inG(tn)); ams.push(amG);
+    }
+  }
+  return {
+    ts, zs, fs, ags, ams, peakStroke, peakForce, peakMassG, bidir, meta,
+    bottomedOut: peakStroke > ab.p.stroke,
+    util: peakStroke / ab.p.stroke,
+    energyAbs: ePad,
+    errRel: maxErr / maxScale,
+  };
+}
+
+// --- SVG Drawing ---
+function svgEl(tag, attrs = {}, text = null) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+  if (text !== null) el.textContent = text;
+  return el;
+}
+
+function drawCrossSection(ab, dyn, showDeformed) {
+  const svg = document.getElementById("svgCrossSection");
+  svg.innerHTML = "";
+  const th = getThemeColors();
+  const p = ab.p;
+
+  const defs = svgEl("defs");
+  const patM = svgEl("pattern", { id: "hatchM", width: 8, height: 8, patternUnits: "userSpaceOnUse", patternTransform: "rotate(45)" });
+  patM.appendChild(svgEl("line", { x1: 0, y1: 0, x2: 0, y2: 8, stroke: th.muted, "stroke-width": 1.6, "stroke-opacity": 0.45 }));
+  defs.appendChild(patM);
+  const patT = svgEl("pattern", { id: "hatchT", width: 7, height: 7, patternUnits: "userSpaceOnUse", patternTransform: "rotate(-45)" });
+  patT.appendChild(svgEl("line", { x1: 0, y1: 0, x2: 0, y2: 7, stroke: th.c1, "stroke-width": 1.5, "stroke-opacity": 0.45 }));
+  defs.appendChild(patT);
+  svg.appendChild(defs);
+
+  const r_i0 = ab.r_i0 * 1e3, r_o0 = ab.r_o0 * 1e3, t0 = p.t0 * 1e3;
+  const r_m = ab.r_m * 1e3, L_cone = ab.L_cone * 1e3, L_stroke = p.stroke * 1e3, L_tube = ab.L_tube * 1e3;
+  const s = showDeformed ? Math.min(dyn.peakStroke * 1e3, L_tube * 0.96) : 0;
+
+  const noseLen = Math.max(14, 0.3 * r_i0);
+  const bodyLen = Math.max(L_stroke * 0.45 + 30, 80);
+  const xMinW = -L_cone - bodyLen - 22;
+  const xMaxW = L_tube + 30;
+  const rMaxW = Math.max(r_m + t0 + 26, r_o0 * 1.6);
+
+  const bx = 18, by = 18, bw = 540, bh = 232;
+  const sx = bw / (xMaxW - xMinW);
+  const sy = Math.min((bh * 0.40) / rMaxW, sx * 2.2);
+  const cx = bx - xMinW * sx;
+  const cy = by + bh * 0.52;
+  const X = (xm) => cx + xm * sx;
+  const Y = (rm) => cy - rm * sy;
+
+  svg.appendChild(svgEl("rect", { x: 8, y: 8, width: 560, height: 254, rx: 6, fill: th.bg, stroke: th.border }));
+  svg.appendChild(svgEl("line", { x1: 16, y1: cy, x2: 560, y2: cy, stroke: th.muted, "stroke-dasharray": "6,4", "stroke-width": 1 }));
+  svg.appendChild(svgEl("line", { x1: X(L_stroke), y1: 24, x2: X(L_stroke), y2: 242, stroke: th.error, "stroke-dasharray": "4,3", "stroke-width": 1.3 }));
+
+  const xTip = s, xEnd = s - L_cone, xBody = xEnd - bodyLen, xNose = xTip + noseLen;
+  const rNose = r_i0 * 0.92;
+  const mPts = [
+    [xBody, -r_m], [xEnd, -r_m], [xTip, -r_i0], [xNose, -rNose],
+    [xNose, rNose], [xTip, r_i0], [xEnd, r_m], [xBody, r_m]
+  ].map(([xm, rm]) => `${X(xm).toFixed(1)},${Y(rm).toFixed(1)}`).join(" ");
+  svg.appendChild(svgEl("polygon", { points: mPts, fill: "url(#hatchM)", stroke: th.fg, "stroke-width": 1.5 }));
+
+  const flR = r_m + t0 + 14;
+  svg.appendChild(svgEl("rect", {
+    x: X(xBody - 14), y: Y(flR), width: Math.max(8, 14 * sx), height: Y(-flR) - Y(flR),
+    fill: th.muted, "fill-opacity": 0.55, stroke: th.fg, "stroke-width": 1.2
+  }));
+
+  const tubeIO = (xm) => {
+    if (xm >= xTip) return [r_i0, r_o0];
+    if (xm <= xEnd) return [r_m, r_m + t0];
+    const frac = (xTip - xm) / Math.max(L_cone, 1e-4);
+    const ri = r_i0 + frac * (r_m - r_i0);
+    return [ri, ri + t0];
+  };
+  for (const sgn of [1, -1]) {
+    if (s < L_tube) {
+      const pts = [[s, sgn * r_i0], [L_tube, sgn * r_i0], [L_tube, sgn * r_o0], [s, sgn * r_o0]]
+        .map(([xm, rm]) => `${X(xm).toFixed(1)},${Y(rm).toFixed(1)}`).join(" ");
+      svg.appendChild(svgEl("polygon", { points: pts, fill: th.c1, "fill-opacity": 0.35, stroke: th.c1, "stroke-width": 1.6 }));
+      svg.appendChild(svgEl("polygon", { points: pts, fill: "url(#hatchT)", stroke: "none" }));
+    }
+    if (s > 0.5) {
+      const nSeg = 24, topPts = [], botPts = [];
+      for (let k = 0; k <= nSeg; k++) {
+        const xm = (s * k) / nSeg;
+        const [ri, ro] = tubeIO(xm);
+        topPts.push([xm, sgn * ri]); botPts.unshift([xm, sgn * ro]);
+      }
+      const dPts = topPts.concat(botPts).map(([xm, rm]) => `${X(xm).toFixed(1)},${Y(rm).toFixed(1)}`).join(" ");
+      svg.appendChild(svgEl("polygon", { points: dPts, fill: th.c2, "fill-opacity": 0.72, stroke: th.c2, "stroke-width": 1.5 }));
+    }
+  }
+  svg.appendChild(svgEl("rect", {
+    x: X(L_tube), y: Y(flR), width: Math.max(8, 14 * sx), height: Y(-flR) - Y(flR),
+    fill: th.muted, "fill-opacity": 0.65, stroke: th.fg, "stroke-width": 1.2
+  }));
+
+  svg.appendChild(svgEl("text", { x: 20, y: 28, fill: th.fg, "font-size": 12, "font-weight": 700 },
+    `축단면 | D_i0=${(p.di*1e3).toFixed(1)} → D_m=${(2*r_m).toFixed(1)} mm (확관외경 Ø${(ab.expandedOD*1e3).toFixed(1)}, α=${p.alphaDeg.toFixed(1)}°)`));
+  svg.appendChild(svgEl("text", { x: 20, y: 252, fill: th.error, "font-size": 12, "font-weight": 600 },
+    `유효 스트로크 ${L_stroke.toFixed(0)} mm  |  동적 최대 ${(dyn.peakStroke*1e3).toFixed(1)} mm (${(dyn.util*100).toFixed(0)}%)${dyn.bidir ? " [양방향]" : ""}`));
+  svg.appendChild(svgEl("text", { x: Math.min(480, Math.max(120, X(0.5 * (xEnd + xTip)))), y: 46, fill: th.muted, "font-size": 12, "text-anchor": "middle" },
+    `L_cone = ${L_cone.toFixed(1)} mm`));
+
+  // Taper zoom inset
+  svg.appendChild(svgEl("rect", { x: 578, y: 8, width: 234, height: 254, rx: 6, fill: th.bg, stroke: th.border }));
+  svg.appendChild(svgEl("text", { x: 590, y: 28, fill: th.fg, "font-size": 12, "font-weight": 700 }, "테이퍼 진입부 실축 확대 (상벽)"));
+
+  const dr = r_m - r_i0;
+  const spanX = Math.max(L_cone * 2.2, t0 * 8, 22);
+  const spanY = Math.max((dr + t0) * 2.6, t0 * 5, 16);
+  const zScale = Math.min(195 / spanX, 175 / spanY);
+  const ZX = (dx) => 695 + dx * zScale;
+  const ZY = (dy) => 195 - dy * zScale;
+
+  const mzPts = [
+    [-spanX * 0.48, -14 / zScale], [-spanX * 0.48, dr], [-0.5 * L_cone, dr],
+    [+0.5 * L_cone, 0], [+spanX * 0.48, -0.15 * dr], [+spanX * 0.48, -14 / zScale],
+  ].map(([dx, dy]) => `${ZX(dx).toFixed(1)},${ZY(dy).toFixed(1)}`).join(" ");
+  svg.appendChild(svgEl("polygon", { points: mzPts, fill: "url(#hatchM)", stroke: th.fg, "stroke-width": 1.6 }));
+
+  const tzPts = [
+    [-spanX * 0.48, dr], [-0.5 * L_cone, dr], [+0.5 * L_cone, 0], [+spanX * 0.48, 0],
+    [+spanX * 0.48, t0], [+0.5 * L_cone, t0], [-0.5 * L_cone, dr + t0], [-spanX * 0.48, dr + t0],
+  ].map(([dx, dy]) => `${ZX(dx).toFixed(1)},${ZY(dy).toFixed(1)}`).join(" ");
+  svg.appendChild(svgEl("polygon", { points: tzPts, fill: th.c2, "fill-opacity": 0.65, stroke: th.c2, "stroke-width": 1.7 }));
+
+  svg.appendChild(svgEl("text", { x: 590, y: 52, fill: th.c2, "font-size": 12, "font-weight": 600 }, `확관량 Δr = ${dr.toFixed(2)} mm`));
+  svg.appendChild(svgEl("text", { x: 590, y: 70, fill: th.muted, "font-size": 12 }, `벽두께 t_0 = ${t0.toFixed(2)} mm`));
+  svg.appendChild(svgEl("text", { x: 590, y: 248, fill: th.fg, "font-size": 12 }, `내면 원주변형률 = ${(Math.log(r_m/r_i0)*100).toFixed(1)}%`));
+}
+
+function drawLineChart(svgId, series, opts) {
+  const svg = document.getElementById(svgId);
+  svg.innerHTML = "";
+  const th = getThemeColors();
+  const W = 400, H = 220, m = { l: 48, r: 14, t: 14, b: 34 };
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+
+  let xMin = opts.xMin ?? 0, xMax = opts.xMax ?? 1;
+  let yMin = opts.yMin ?? 0, yMax = opts.yMax ?? 1;
+  if (xMax <= xMin) xMax = xMin + 1;
+  if (yMax <= yMin) yMax = yMin + 1;
+
+  const px = (x) => m.l + ((x - xMin) / (xMax - xMin)) * pw;
+  const py = (y) => m.t + ph - ((y - yMin) / (yMax - yMin)) * ph;
+
+  for (let i = 0; i <= 4; i++) {
+    const gy = m.t + (ph * i) / 4;
+    const valY = yMax - ((yMax - yMin) * i) / 4;
+    svg.appendChild(svgEl("line", { x1: m.l, y1: gy, x2: W - m.r, y2: gy, stroke: th.border, "stroke-dasharray": "2,3" }));
+    svg.appendChild(svgEl("text", { x: m.l - 6, y: gy + 4, fill: th.muted, "font-size": 12, "text-anchor": "end" },
+      Math.abs(valY) >= 100 ? valY.toFixed(0) : valY.toFixed(1)));
+  }
+  for (let i = 0; i <= 4; i++) {
+    const gx = m.l + (pw * i) / 4;
+    const valX = xMin + ((xMax - xMin) * i) / 4;
+    svg.appendChild(svgEl("line", { x1: gx, y1: m.t, x2: gx, y2: H - m.b, stroke: th.border, "stroke-dasharray": "2,3" }));
+    svg.appendChild(svgEl("text", { x: gx, y: H - m.b + 15, fill: th.muted, "font-size": 12, "text-anchor": "middle" }, valX.toFixed(0)));
+  }
+
+  if (yMin < 0 && yMax > 0) svg.appendChild(svgEl("line", { x1: m.l, y1: py(0), x2: W - m.r, y2: py(0), stroke: th.muted, "stroke-width": 1.1 }));
+  if (xMin < 0 && xMax > 0) svg.appendChild(svgEl("line", { x1: px(0), y1: m.t, x2: px(0), y2: H - m.b, stroke: th.muted, "stroke-width": 1.0 }));
+
+  svg.appendChild(svgEl("line", { x1: m.l, y1: H - m.b, x2: W - m.r, y2: H - m.b, stroke: th.muted }));
+  svg.appendChild(svgEl("line", { x1: m.l, y1: m.t, x2: m.l, y2: H - m.b, stroke: th.muted }));
+  svg.appendChild(svgEl("text", { x: m.l + pw / 2, y: H - 3, fill: th.muted, "font-size": 12, "text-anchor": "middle" }, opts.xLabel || ""));
+
+  (opts.hLines || []).forEach(hl => {
+    const yy = py(hl.y);
+    if (yy >= m.t && yy <= H - m.b) {
+      svg.appendChild(svgEl("line", { x1: m.l, y1: yy, x2: W - m.r, y2: yy, stroke: hl.color, "stroke-dasharray": hl.dash || "5,3", "stroke-width": 1.3 }));
+      if (hl.label) svg.appendChild(svgEl("text", { x: W - m.r - 4, y: yy - 4, fill: hl.color, "font-size": 12, "text-anchor": "end" }, hl.label));
+    }
+  });
+
+  series.forEach(s => {
+    if (!s.xs.length) return;
+    let d = "";
+    for (let i = 0; i < s.xs.length; i++) {
+      const cx = Math.max(m.l, Math.min(W - m.r, px(s.xs[i])));
+      const cy = Math.max(m.t, Math.min(H - m.b, py(s.ys[i])));
+      d += (i === 0 ? "M" : "L") + cx.toFixed(1) + "," + cy.toFixed(1);
+    }
+    svg.appendChild(svgEl("path", { d, fill: "none", stroke: s.color, "stroke-width": s.w || 2.0, "stroke-dasharray": s.dash || "" }));
+  });
+
+  (opts.markers || []).forEach(mk => {
+    svg.appendChild(svgEl("circle", { cx: px(mk.x), cy: py(mk.y), r: 4.5, fill: mk.color, stroke: th.card, "stroke-width": 1.2 }));
+  });
+}
+
+function readState() {
+  const matKey = document.getElementById("selMaterial").value;
+  const mat = matKey === "__CUSTOM__" ? readCustomMaterial() : MATERIALS[matKey];
+  const p = {
+    di: Math.max(5, parseFloat(document.getElementById("numDi").value) || 45) * 1e-3,
+    t0: Math.max(0.3, parseFloat(document.getElementById("numT0").value) || 1.5) * 1e-3,
+    expRatio: Math.max(1, parseFloat(document.getElementById("numExp").value) || 12.5) / 100,
+    alphaDeg: Math.min(72, Math.max(2, parseFloat(document.getElementById("numAlpha").value) || 25)),
+    stroke: Math.max(20, parseFloat(document.getElementById("numStroke").value) || 450) * 1e-3,
+    mu: Math.max(0, parseFloat(document.getElementById("numMu").value) || 0),
+    nPar: Math.max(1, parseInt(document.getElementById("numNpar").value, 10) || 1),
+    rateEffect: document.getElementById("chkRate").checked,
+  };
+  const pulse = document.getElementById("selPulse").value;
+  const mass = Math.max(1, parseFloat(document.getElementById("numMass").value) || 1000);
+  const staticG = Math.max(0, parseFloat(document.getElementById("inStaticG").value) || 0);
+  const staticExtraN = Math.max(0, parseFloat(document.getElementById("inStaticExtra").value) || 0) * 1e3;
+  const staticReqSF = Math.max(1.0, parseFloat(document.getElementById("inStaticReqSF").value) || 1.25);
+  const staticForceN = staticG * mass * G_STD + staticExtraN;
+
+  const load = {
+    mode: loadMode,
+    mass,
+    pulse,
+    lobes: isMultiPulse(pulse) ? lobeState[pulse].map(l => ({ ...l })) : null,
+    bidir: document.getElementById("chkBidir").checked,
+    ag: Math.max(0.1, parseFloat(document.getElementById("numAg").value) || 10.0),
+    dur: Math.max(1, parseFloat(document.getElementById("numDt").value) || 50) * 1e-3,
+    triR: Math.min(0.95, Math.max(0.05, parseFloat(document.getElementById("inTriR").value) || 0.5)),
+    v0: Math.max(0.1, parseFloat(document.getElementById("numV0").value) || 5.0),
+    staticForceN,
+    staticReqSF,
+  };
+  return { mat, p, load };
+}
+
+function renderAll() {
+  const { mat, p, load } = readState();
+  const ab = buildAbsorber(p, mat);
+  const st = ab.evalStatic(load.staticForceN, load.staticReqSF);
+  const dyn = simulate(ab, load, false);
+  const th = getThemeColors();
+
+  document.getElementById("lblDmHint").textContent = `(D_m=${(p.di * (1 + p.expRatio) * 1e3).toFixed(1)} mm)`;
+  document.getElementById("lblStaticTotal").textContent = `${(load.staticForceN / 1e3).toFixed(2)} kN`;
+
+  // Static summary text
+  const stLine = document.getElementById("staticSummaryLine");
+  if (load.staticForceN <= 0) {
+    stLine.textContent = "정적 축방향 하중 0 kN (수평 배치 등 자중 미인가)";
+    stLine.style.color = th.muted;
+  } else {
+    stLine.innerHTML = st.isSafe
+      ? `안전 지지 (PASS) — 미발동 여유 <strong>${st.sfTrig.toFixed(2)}×</strong> (F_ss/F_st), 처짐 <strong>${st.deflMm.toFixed(3)} mm</strong>, 응력 ${st.stressMPa.toFixed(1)} MPa`
+      : `정적 지지 불가 (FAIL) — 미발동 여유 <strong>${st.sfTrig.toFixed(2)}×</strong> (요구 ≥ ${load.staticReqSF.toFixed(2)}×), 좌굴 SF ${st.sfBuckle.toFixed(2)}`;
+    stLine.style.color = st.isSafe ? th.success : th.error;
+  }
+
+  if (isMultiPulse(load.pulse)) {
+    const m = dyn.meta;
+    document.getElementById("lobeSummary").textContent =
+      `총 시간 ${(m.totalDur*1e3).toFixed(0)} ms · 최대 속도변화 ${m.vPeak.toFixed(2)} m/s · 순 Δv ${m.vNet.toFixed(2)} m/s`;
+  }
+
+  const targetG = parseFloat(document.getElementById("optMaxG").value) || 3.5;
+  const maxOD = parseFloat(document.getElementById("envMaxOD").value) || 120;
+  const maxLen = parseFloat(document.getElementById("envMaxLen").value) || 500;
+  const odOk = ab.expandedOD * 1e3 <= maxOD + 0.1;
+  const lenOk = ab.L_tube * 1e3 <= maxLen + 0.1;
+
+  // KPIs
+  document.getElementById("kpiFss").textContent = `${(ab.F_ss / 1e3).toFixed(1)} kN`;
+  document.getElementById("kpiFssSub").textContent = `동적 피크 ${(dyn.peakForce / 1e3).toFixed(1)} kN`;
+  document.getElementById("kpiStatic").textContent = load.staticForceN > 0 ? (st.isSafe ? `PASS (${st.sfTrig.toFixed(2)}×)` : `FAIL (${st.sfTrig.toFixed(2)}×)`) : "하중 없음";
+  document.getElementById("kpiStatic").style.color = load.staticForceN > 0 ? (st.isSafe ? th.success : th.error) : th.muted;
+  document.getElementById("kpiStaticSub").textContent = load.staticForceN > 0 ? `F_st ${(load.staticForceN/1e3).toFixed(1)}kN · δ ${st.deflMm.toFixed(2)}mm` : "0 kN";
+  document.getElementById("kpiPeakG").textContent = `${dyn.peakMassG.toFixed(2)} g`;
+  document.getElementById("kpiPeakG").style.color = dyn.peakMassG <= targetG ? th.success : th.error;
+  document.getElementById("kpiPeakGSub").textContent = load.mode === "base"
+    ? `${((1 - dyn.peakMassG / Math.max(dyn.meta.maxAbsG, 0.1)) * 100).toFixed(0)}% 감쇠 (입력 ${dyn.meta.maxAbsG.toFixed(1)}g)`
+    : `목표 ≤ ${targetG}g`;
+  document.getElementById("kpiStroke").textContent = `${(dyn.peakStroke * 1e3).toFixed(1)} mm`;
+  document.getElementById("kpiStroke").style.color = dyn.bottomedOut ? th.error : (dyn.util > 0.9 ? th.warning : th.fg);
+  document.getElementById("kpiStrokeSub").textContent = dyn.bottomedOut ? "바닥 치기 발생!" : `${(dyn.util * 100).toFixed(1)}% 사용`;
+  document.getElementById("kpiEnvelope").textContent = `Ø${(ab.expandedOD * 1e3).toFixed(1)} mm`;
+  document.getElementById("kpiEnvelope").style.color = odOk ? th.fg : th.error;
+  document.getElementById("kpiEnvelopeSub").textContent = `튜브 ${ab.mass_tube.toFixed(2)} kg (한계 Ø${maxOD})`;
+  document.getElementById("kpiAlphaOpt").textContent = `${ab.alphaOpt.toFixed(1)}°`;
+  document.getElementById("kpiErrSub").textContent = `RK4 오차 ${dyn.errRel.toExponential(1)}`;
+
+  const badge = document.getElementById("statusBadge");
+  if (ab.feasible && st.isSafe && !dyn.bottomedOut && dyn.peakMassG <= targetG && odOk && lenOk) {
+    badge.textContent = "정적 · 동적 · 공간 모두 충족 (PASS)";
+    badge.style.color = th.success; badge.style.borderColor = th.success;
+  } else if (!st.isSafe) {
+    badge.textContent = "정적 하중 미달 (자중으로 확관/좌굴 위험)";
+    badge.style.color = th.error; badge.style.borderColor = th.error;
+  } else if (!ab.feasible) {
+    badge.textContent = "구조 안전율 미달 (좌굴/파단 위험)";
+    badge.style.color = th.error; badge.style.borderColor = th.error;
+  } else if (!odOk || !lenOk) {
+    badge.textContent = "허용 설치 공간 초과 (OD/길이)";
+    badge.style.color = th.error; badge.style.borderColor = th.error;
+  } else if (dyn.bottomedOut) {
+    badge.textContent = "스트로크 초과 (Bottoming-Out)";
+    badge.style.color = th.error; badge.style.borderColor = th.error;
+  } else {
+    badge.textContent = `목표 가속도(${targetG}g) 초과`;
+    badge.style.color = th.warning; badge.style.borderColor = th.warning;
+  }
+
+  drawCrossSection(ab, dyn, document.getElementById("chkShowDeformed").checked);
+
+  // Chart 1: Acceleration
+  const tMs = dyn.ts.map(t => t * 1e3);
+  const minInG = Math.min(...dyn.ags, ...dyn.ams, 0);
+  const maxInG = Math.max(...dyn.ags, ...dyn.ams, targetG);
+  const isNeg = minInG < -0.2;
+  const yMaxA = Math.max(maxInG, 1) * 1.15;
+  const yMinA = isNeg ? -Math.max(Math.abs(minInG), targetG) * 1.15 : 0;
+  const hLinesA = [{ y: targetG, color: th.error, dash: "4,3", label: `+${targetG}g` }];
+  if (isNeg) hLinesA.push({ y: -targetG, color: th.error, dash: "4,3", label: `-${targetG}g` });
+  const accelSeries = load.mode === "base"
+    ? [{ xs: tMs, ys: dyn.ags, color: th.muted, dash: "4,3", w: 1.5 }, { xs: tMs, ys: dyn.ams, color: th.c1, w: 2.2 }]
+    : [{ xs: tMs, ys: dyn.ams.map(Math.abs), color: th.c1, w: 2.2 }];
+  drawLineChart("svgAccel", accelSeries, {
+    xMin: 0, xMax: tMs[tMs.length - 1] || 100, yMin: yMinA, yMax: yMaxA,
+    xLabel: "시간 [ms]", hLines: hLinesA
+  });
+  document.getElementById("lblAccelInfo").textContent = `Peak ${dyn.peakMassG.toFixed(2)} g`;
+
+  // Chart 2: Force-Stroke Hysteresis
+  const envX = [], envF = [];
+  for (let i = 0; i <= 80; i++) {
+    const x = (p.stroke * i) / 80;
+    envX.push(x * 1e3); envF.push(ab.envForce(x, 0) / 1e3);
+  }
+  const zMm = dyn.zs.map(z => z * 1e3);
+  const fKN = dyn.fs.map(f => f / 1e3);
+  const hasNegF = Math.min(...fKN) < -0.5;
+  const xMinF = hasNegF ? Math.min(-p.stroke * 1e3 * 0.25, Math.min(...zMm) * 1.1) : 0;
+  const xMaxF = Math.max(p.stroke * 1e3, Math.max(...zMm) * 1.08);
+  const maxFPlot = Math.max(dyn.peakForce / 1e3, ab.F_ss / 1e3 * 1.3, load.staticForceN / 1e3 * 1.2) * 1.18;
+  const yMinF = hasNegF ? -maxFPlot : 0;
+  const fYieldKN = (ab.F_ss * ab.SF_yield) / 1e3;
+  const hLinesF = [];
+  if (load.staticForceN > 0) hLinesF.push({ y: load.staticForceN / 1e3, color: th.c3, dash: "2,2", label: `정하중 ${(load.staticForceN/1e3).toFixed(1)}kN` });
+  if (fYieldKN <= maxFPlot * 1.15) hLinesF.push({ y: fYieldKN, color: th.error, dash: "3,3", label: `항복한계 ${fYieldKN.toFixed(0)}kN` });
+  drawLineChart("svgForce", [
+    { xs: envX, ys: envF, color: th.muted, dash: "3,3", w: 1.4 },
+    { xs: zMm, ys: fKN, color: th.c4, w: 2.2 },
+  ], {
+    xMin: xMinF, xMax: xMaxF, yMin: yMinF, yMax: maxFPlot,
+    xLabel: "스트로크 z [mm]", hLines: hLinesF
+  });
+  document.getElementById("lblForceInfo").textContent = `정적 ${(ab.F_ss/1e3).toFixed(1)} / 동적 ${(dyn.peakForce/1e3).toFixed(1)} kN`;
+
+  // Chart 3: Alpha Trade-off
+  const aXs = [], aTot = [], aFric = [], aBend = [];
+  let maxAF = 0;
+  for (let a = 4; a <= 42; a += 1) {
+    const c = forceComponents(p, mat, ab.r_m, a * Math.PI / 180);
+    const ft = (c.fh + c.ff + c.fb) / 1e3;
+    aXs.push(a); aTot.push(ft); aFric.push(c.ff / 1e3); aBend.push(c.fb / 1e3);
+    if (ft > maxAF) maxAF = ft;
+  }
+  drawLineChart("svgAlpha", [
+    { xs: aXs, ys: aTot, color: th.fg, w: 2.2 },
+    { xs: aXs, ys: aFric, color: th.c2, dash: "4,3", w: 1.5 },
+    { xs: aXs, ys: aBend, color: th.c3, dash: "4,3", w: 1.5 },
+  ], {
+    xMin: 4, xMax: 42, yMin: 0, yMax: Math.min(maxAF * 1.08, ab.F_ss / 1e3 * 3.0),
+    xLabel: "테이퍼 반각 α [deg]",
+    markers: [
+      { x: p.alphaDeg, y: ab.F_ss / 1e3, color: th.error },
+      { x: ab.alphaOpt, y: ab.F_at_opt / 1e3, color: th.success },
+    ]
+  });
+  document.getElementById("lblAlphaInfo").textContent = `현재 ${p.alphaDeg.toFixed(1)}° / 최적 ${ab.alphaOpt.toFixed(1)}°`;
+
+  // Panel 4: Safety Factors (including Static Trigger SF!)
+  const sfList = [
+    ...(load.staticForceN > 0 ? [{ name: `정적 미발동 (F_ss/F_st, 요구≥${load.staticReqSF})`, val: st.sfTrig, req: load.staticReqSF }] : []),
+    { name: "튜브 축방향 항복 (SF_yield)", val: ab.SF_yield, req: 1.2 },
+    { name: "기둥 좌굴 Johnson/Euler (SF_euler)", val: ab.SF_euler, req: 1.2 },
+    { name: "국부 셸 좌굴 SP-8007 (SF_local)", val: ab.SF_local, req: 1.2 },
+    { name: "내면 원주 파단 (SF_ductility)", val: ab.SF_duct, req: 1.2 },
+  ];
+  const sfWrap = document.getElementById("sfBars");
+  sfWrap.innerHTML = "";
+  sfList.forEach(item => {
+    const col = item.val >= item.req ? th.success : (item.val >= 1.0 ? th.warning : th.error);
+    const pct = Math.min(100, (item.val / 4.0) * 100);
+    const row = document.createElement("div");
+    row.className = "space-y-0.5 text-xs";
+    row.innerHTML = `
+      <div class="flex justify-between">
+        <span class="text-[var(--muted-foreground)]">${item.name}</span>
+        <span class="font-mono font-bold tabular-nums" style="color:${col}">${item.val > 50 ? ">50" : item.val.toFixed(2)}</span>
+      </div>
+      <div class="w-full h-2 rounded bg-[var(--background)] border border-[var(--border)] overflow-hidden relative">
+        <div style="width:${pct.toFixed(1)}%;background:${col}" class="h-full"></div>
+        <div style="left:25%;background:${th.error}" class="absolute top-0 bottom-0 w-0.5 opacity-70"></div>
+      </div>`;
+    sfWrap.appendChild(row);
+  });
+  const sfSt = document.getElementById("lblSfStatus");
+  const allSafe = ab.feasible && st.isSafe;
+  sfSt.textContent = allSafe ? "안전 (PASS)" : "주의 (CHECK)";
+  sfSt.style.color = allSafe ? th.success : th.error;
+
+  const pH = (ab.F_hoop / ab.F_ss) * 100;
+  const pF = (ab.F_fric / ab.F_ss) * 100;
+  const pB = (ab.F_bend / ab.F_ss) * 100;
+  document.getElementById("decompBar").innerHTML = `
+    <div style="width:${pH.toFixed(1)}%;background:${th.c1}"></div>
+    <div style="width:${pF.toFixed(1)}%;background:${th.c2}"></div>
+    <div style="width:${pB.toFixed(1)}%;background:${th.c3}"></div>`;
+  document.getElementById("decompLegend").innerHTML = `
+    <span style="color:${th.c1}">팽창 ${pH.toFixed(0)}% (${(ab.F_hoop/1e3).toFixed(1)}kN)</span>
+    <span style="color:${th.c2}">마찰 ${pF.toFixed(0)}% (${(ab.F_fric/1e3).toFixed(1)}kN)</span>
+    <span style="color:${th.c3}">굽힘 ${pB.toFixed(0)}% (${(ab.F_bend/1e3).toFixed(1)}kN)</span>`;
+}
+
+// --- Space-Constrained 3-Design Recommender (with Static Load Constraint!) ---
+function searchSingleObjective(mat, curP, load, maxODM, maxStrokeM, maxG, objType, seedInit) {
+  const diMax = Math.max(0.025, maxODM * 0.85);
+  const diMin = Math.min(0.025, diMax * 0.45);
+  const bounds = [
+    [diMin, diMax],
+    [0.0010, Math.min(0.014, diMax * 0.14)],
+    [0.05, 0.25],
+    [9.0, 30.0],
+  ];
+
+  function score(vec) {
+    const cand = {
+      di: vec[0], t0: vec[1], expRatio: vec[2], alphaDeg: vec[3],
+      stroke: maxStrokeM, mu: curP.mu, nPar: curP.nPar, rateEffect: curP.rateEffect
+    };
+    const ab = buildAbsorber(cand, mat);
+    const st = ab.evalStatic(load.staticForceN, load.staticReqSF);
+    const dyn = simulate(ab, load, true);
+    const vG = Math.max(0, (dyn.peakMassG - maxG) / maxG);
+    const vS = Math.max(0, (dyn.peakStroke - 0.90 * maxStrokeM) / (0.90 * maxStrokeM));
+    const vBot = Math.max(0, (dyn.peakStroke - maxStrokeM) / maxStrokeM);
+    const vOD = Math.max(0, (ab.expandedOD - maxODM) / maxODM);
+    const vY = Math.max(0, (1.20 - ab.SF_yield) / 1.20);
+    const vE = Math.max(0, (1.50 - ab.SF_euler) / 1.50);
+    const vL = Math.max(0, (1.20 - ab.SF_local) / 1.20);
+    const vD = Math.max(0, (1.20 - ab.SF_duct) / 1.20);
+    const vC = Math.max(0, (ab.L_cone - 0.55 * maxStrokeM) / maxStrokeM);
+    const vStTrig = load.staticForceN > 0 ? Math.max(0, (load.staticReqSF - st.sfTrig) / load.staticReqSF) : 0;
+    const vStBuk = load.staticForceN > 0 ? Math.max(0, (1.50 - st.sfBuckle) / 1.50) : 0;
+    const viol = [vG, vS, vBot, vOD, vY, vE, vL, vD, vC, vStTrig, vStBuk].reduce((acc, v) => acc + v * v + 10 * v, 0);
+    const feasible = viol < 1e-6 && !dyn.bottomedOut && st.isSafe;
+    let obj = ab.mass_tube;
+    if (objType === "min_stroke") obj = dyn.peakStroke * 10;
+    if (objType === "min_peak_g") obj = dyn.peakMassG;
+    return { pen: obj + 1e4 * viol, feasible, ab, st, dyn, cand, vec: vec.slice() };
+  }
+
+  let seed = seedInit >>> 0;
+  const rand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+
+  let best = score([
+    Math.min(diMax, Math.max(diMin, curP.di)),
+    Math.min(bounds[1][1], Math.max(bounds[1][0], curP.t0)),
+    Math.min(0.25, Math.max(0.05, curP.expRatio)),
+    Math.min(30, Math.max(9, curP.alphaDeg)),
+  ]);
+  for (let i = 0; i < 120; i++) {
+    const v = bounds.map(([lo, hi]) => lo + rand() * (hi - lo));
+    const s = score(v);
+    if (s.pen < best.pen) best = s;
+  }
+  let steps = [(diMax - diMin) * 0.14, 0.0009, 0.03, 3.0];
+  for (let iter = 0; iter < 15; iter++) {
+    let improved = false;
+    for (let d = 0; d < 4; d++) {
+      for (const dir of [-1, 1]) {
+        const cv = best.vec.slice();
+        cv[d] = Math.max(bounds[d][0], Math.min(bounds[d][1], cv[d] + dir * steps[d]));
+        const s = score(cv);
+        if (s.pen < best.pen) { best = s; improved = true; }
+      }
+    }
+    if (!improved) steps = steps.map(st => st * 0.55);
+  }
+  return best;
+}
+
+function generateRecommendations() {
+  const { mat, p: curP, load } = readState();
+  const maxODM = Math.max(0.025, (parseFloat(document.getElementById("envMaxOD").value) || 120) * 1e-3);
+  const maxLenM = Math.max(0.10, (parseFloat(document.getElementById("envMaxLen").value) || 500) * 1e-3);
+  const maxStrokeM = Math.max(0.05, maxLenM - 0.05);
+  const maxG = Math.max(0.5, parseFloat(document.getElementById("optMaxG").value) || 3.5);
+  const th = getThemeColors();
+
+  const specs = [
+    { key: "min_mass", title: "① 최소 질량형", sub: "가장 가벼운 설계", seed: 101 },
+    { key: "min_stroke", title: "② 최소 스트로크형", sub: "길이 여유 최대화", seed: 202 },
+    { key: "min_peak_g", title: "③ 최소 가속도형", sub: "충격(G) 보호 최대화", seed: 303 },
+  ];
+
+  lastRecommendations = specs.map(sp => ({
+    ...sp,
+    res: searchSingleObjective(mat, curP, load, maxODM, maxStrokeM, maxG, sp.key, sp.seed),
+  }));
+
+  const anyFeas = lastRecommendations.some(r => r.res.feasible);
+  const diag = document.getElementById("recDiag");
+  if (anyFeas) {
+    diag.textContent = `공간 Ø${(maxODM*1e3).toFixed(0)} × L${(maxLenM*1e3).toFixed(0)} mm · 정적 지지 · 목표 ≤${maxG}g 모두 충족`;
+    diag.style.color = th.success;
+  } else {
+    const dv = load.mode === "base" ? pulseMeta(load).vPeak : load.v0;
+    const minTheoryMm = ((0.5 * dv * dv) / (maxG * G_STD)) * 1e3;
+    diag.textContent = `현재 공간·정하중 조건에서 ≤${maxG}g 동시 충족 어려움 (허용 공간/병렬수 확대 또는 목표G 완화 필요, 참고 제동거리 ~${minTheoryMm.toFixed(0)}mm)`;
+    diag.style.color = th.error;
+  }
+
+  const grid = document.getElementById("recGrid");
+  grid.innerHTML = "";
+  lastRecommendations.forEach((item, idx) => {
+    const { ab, st, dyn, feasible, cand } = item.res;
+    const card = document.createElement("div");
+    card.className = "rounded-lg border border-[var(--border)] bg-[var(--background)] p-3 flex flex-col justify-between gap-2 text-xs";
+    const statusColor = feasible ? th.success : th.warning;
+    const statusTxt = feasible ? "충족 (PASS)" : "근접해 (여유 부족)";
+    card.innerHTML = `
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between gap-1">
+          <span class="font-bold text-sm">${item.title}</span>
+          <span class="font-semibold" style="color:${statusColor}">${statusTxt}</span>
+        </div>
+        <div class="text-[var(--muted-foreground)]">${item.sub}</div>
+        <div class="font-mono tabular-nums bg-[var(--card)] border border-[var(--border)] rounded p-2 space-y-0.5">
+          <div>D_i0=${(cand.di*1e3).toFixed(1)} / t_0=${(cand.t0*1e3).toFixed(2)} mm</div>
+          <div>D_m=${(cand.di*(1+cand.expRatio)*1e3).toFixed(1)} mm (${(cand.expRatio*100).toFixed(1)}%), α=${cand.alphaDeg.toFixed(1)}°</div>
+          <div>확관외경 Ø${(ab.expandedOD*1e3).toFixed(1)} mm · 질량 ${ab.mass_tube.toFixed(2)} kg</div>
+        </div>
+        <div class="grid grid-cols-2 gap-1 tabular-nums pt-0.5">
+          <div>피크: <strong style="color:${dyn.peakMassG <= maxG ? th.success : th.error}">${dyn.peakMassG.toFixed(2)} g</strong></div>
+          <div>스트로크: <strong>${(dyn.peakStroke*1e3).toFixed(0)} mm</strong> (${(dyn.util*100).toFixed(0)}%)</div>
+          <div>정적여유: <strong style="color:${st.isSafe ? th.success : th.error}">${load.staticForceN > 0 ? st.sfTrig.toFixed(2) + "×" : "N/A"}</strong></div>
+          <div>구조안전율: <strong>${ab.minSF.toFixed(2)}</strong></div>
+        </div>
+      </div>
+      <button data-rec-idx="${idx}" class="w-full py-1.5 rounded font-semibold border border-[var(--border)] bg-[var(--card)] hover:opacity-85 cursor-pointer">
+        이 형상 적용 및 단면 보기
+      </button>`;
+    grid.appendChild(card);
+  });
+
+  grid.querySelectorAll("button[data-rec-idx]").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const idx = parseInt(btn.getAttribute("data-rec-idx"), 10);
+      const c = lastRecommendations[idx].res.cand;
+      setPairValue("slDi", "numDi", parseFloat((c.di * 1e3).toFixed(1)));
+      setPairValue("slT0", "numT0", parseFloat((c.t0 * 1e3).toFixed(2)));
+      setPairValue("slExp", "numExp", parseFloat((c.expRatio * 100).toFixed(1)));
+      setPairValue("slAlpha", "numAlpha", parseFloat(c.alphaDeg.toFixed(1)));
+      setPairValue("slStroke", "numStroke", Math.round(c.stroke * 1e3));
+      renderAll();
+    });
+  });
+}
+
+// --- Event Bindings ---
+document.getElementById("btnToggleRanges").addEventListener("click", () => {
+  document.getElementById("rangeConfigPanel").classList.toggle("hidden");
+});
+document.getElementById("btnCloseRanges").addEventListener("click", () => {
+  document.getElementById("rangeConfigPanel").classList.add("hidden");
+});
+
+document.getElementById("selMaterial").addEventListener("change", () => {
+  const val = document.getElementById("selMaterial").value;
+  const panel = document.getElementById("customMatPanel");
+  if (val === "__CUSTOM__") panel.classList.remove("hidden");
+  else if (MATERIALS[val]) populateCustomInputs(MATERIALS[val]);
+  renderAll();
+});
+
+document.getElementById("btnToggleMat").addEventListener("click", () => {
+  const panel = document.getElementById("customMatPanel");
+  panel.classList.toggle("hidden");
+  if (!panel.classList.contains("hidden")) {
+    const val = document.getElementById("selMaterial").value;
+    if (MATERIALS[val]) populateCustomInputs(MATERIALS[val]);
+    document.getElementById("selMaterial").value = "__CUSTOM__";
+  }
+  renderAll();
+});
+
+document.getElementById("btnSaveMat").addEventListener("click", () => {
+  const cm = readCustomMaterial();
+  const key = "USER_" + Date.now();
+  MATERIALS[key] = cm;
+  const sel = document.getElementById("selMaterial");
+  const opt = document.createElement("option");
+  opt.value = key; opt.textContent = `${cm.name} (사용자 추가)`;
+  sel.insertBefore(opt, sel.lastElementChild);
+  sel.value = key;
+  document.getElementById("customMatPanel").classList.add("hidden");
+  renderAll();
+});
+
+["cmName","cmE","cmNu","cmRho","cmSy","cmEf","cmK","cmN","cmD","cmQ"].forEach(id => {
+  document.getElementById(id).addEventListener("input", () => {
+    document.getElementById("selMaterial").value = "__CUSTOM__";
+    renderAll();
+  });
+});
+
+document.getElementById("selPulse").addEventListener("change", () => {
+  renderLobeEditor();
+  renderAll();
+});
+
+document.getElementById("presetSym").addEventListener("click", () => {
+  const p = document.getElementById("selPulse").value;
+  if (p === "triple_triangle") lobeState[p] = [{ a: 10, dt: 20, r: 0.5 }, { a: -10, dt: 20, r: 0.5 }, { a: 10, dt: 20, r: 0.5 }];
+  else lobeState[p] = [{ a: 10, dt: 25, r: 0.5 }, { a: -10, dt: 25, r: 0.5 }];
+  document.getElementById("chkBidir").checked = true;
+  renderLobeEditor(); renderAll();
+});
+
+document.getElementById("presetDecay").addEventListener("click", () => {
+  const p = document.getElementById("selPulse").value;
+  if (p === "triple_triangle") lobeState[p] = [{ a: 10, dt: 20, r: 0.4 }, { a: -7, dt: 25, r: 0.5 }, { a: 4, dt: 20, r: 0.5 }];
+  else lobeState[p] = [{ a: 10, dt: 25, r: 0.4 }, { a: -6.5, dt: 35, r: 0.5 }];
+  document.getElementById("chkBidir").checked = true;
+  renderLobeEditor(); renderAll();
+});
+
+document.getElementById("presetUni").addEventListener("click", () => {
+  const p = document.getElementById("selPulse").value;
+  if (p === "triple_triangle") lobeState[p] = [{ a: 10, dt: 20, r: 0.5 }, { a: 8, dt: 20, r: 0.5 }, { a: 6, dt: 20, r: 0.5 }];
+  else lobeState[p] = [{ a: 10, dt: 25, r: 0.5 }, { a: 8, dt: 25, r: 0.5 }];
+  document.getElementById("chkBidir").checked = false;
+  renderLobeEditor(); renderAll();
+});
+
+["inStaticG","inStaticExtra","inStaticReqSF","inTriR","chkBidir","chkRate","chkShowDeformed","optMaxG","envMaxOD","envMaxLen"].forEach(id => {
+  document.getElementById(id).addEventListener("input", renderAll);
+  document.getElementById(id).addEventListener("change", renderAll);
+});
+
+document.getElementById("modeBase").addEventListener("click", () => {
+  loadMode = "base";
+  document.getElementById("baseControls").classList.remove("hidden");
+  document.getElementById("impactControls").classList.add("hidden");
+  document.getElementById("modeBase").className = "px-2.5 py-1 font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]";
+  document.getElementById("modeImpact").className = "px-2.5 py-1 font-medium cursor-pointer bg-transparent text-[var(--muted-foreground)]";
+  renderAll();
+});
+
+document.getElementById("modeImpact").addEventListener("click", () => {
+  loadMode = "impact";
+  document.getElementById("baseControls").classList.add("hidden");
+  document.getElementById("impactControls").classList.remove("hidden");
+  document.getElementById("modeImpact").className = "px-2.5 py-1 font-medium cursor-pointer bg-[var(--primary)] text-[var(--primary-foreground)]";
+  document.getElementById("modeBase").className = "px-2.5 py-1 font-medium cursor-pointer bg-transparent text-[var(--muted-foreground)]";
+  renderAll();
+});
+
+document.getElementById("btnRecommend").addEventListener("click", generateRecommendations);
+document.getElementById("btnReset").addEventListener("click", () => {
+  document.getElementById("selMaterial").value = "S235";
+  populateCustomInputs(MATERIALS.S235);
+  document.getElementById("customMatPanel").classList.add("hidden");
+  setPairValue("slDi", "numDi", 45);
+  setPairValue("slT0", "numT0", 1.5);
+  setPairValue("slExp", "numExp", 12.5);
+  setPairValue("slAlpha", "numAlpha", 25.0);
+  setPairValue("slStroke", "numStroke", 450);
+  setPairValue("slMu", "numMu", 0.12);
+  setPairValue("slNpar", "numNpar", 1);
+  setPairValue("slMass", "numMass", 1000);
+  setPairValue("slAg", "numAg", 10.0);
+  setPairValue("slDt", "numDt", 50);
+  document.getElementById("inStaticG").value = "1.0";
+  document.getElementById("inStaticExtra").value = "0";
+  document.getElementById("inStaticReqSF").value = "1.25";
+  document.getElementById("selPulse").value = "rect";
+  document.getElementById("envMaxOD").value = "120";
+  document.getElementById("envMaxLen").value = "500";
+  document.getElementById("optMaxG").value = "3.5";
+  renderLobeEditor();
+  renderAll();
+  generateRecommendations();
+});
+
+window.addEventListener("themechange", () => { renderAll(); generateRecommendations(); });
+populateCustomInputs(MATERIALS.S235);
+renderLobeEditor();
+renderAll();
+generateRecommendations();
+</script>
+</body>
+</html>
