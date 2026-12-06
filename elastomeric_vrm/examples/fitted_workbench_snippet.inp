@@ -1,0 +1,42 @@
+! ===========================================================================
+! ANSYS Workbench Command Snippet (Swaps Element Named Selection 'CM_ISOLATORS')
+! Element: USER300 (Vaiana-Rosati Asymmetric Vertical + Biaxial MSEM Shear)
+! Unit System: mm-tonne-s-N-MPa
+! Prerequisite: Compiled UPF DLL folder set in ANS_USER_PATH (e.g. ANS_USER_PATH_261)
+! Note: Target elements MUST be 2-node elements (e.g. Springs / LINK180).
+!       If placed under the Analysis/Solution branch, wrap with /PREP7 ... /SOLU.
+! ===========================================================================
+*GET, _MAX_ET, ETYP, 0, NUM, MAX
+*GET, _MAX_R,  RCON, 0, NUM, MAX
+_ISO_ET = _MAX_ET + 1
+_ISO_R  = _MAX_R  + 1
+USRELEM, 2, 3, LINE, 18, 36, 10, 0, 1, 0, 0
+USRDOF, DEFINE, UX, UY, UZ
+ET, _ISO_ET, USER300
+KEYOPT, _ISO_ET, 1, 0          ! 0=Global X/Y shear + Z vertical, 1=Element-aligned Z
+! --- VRM-MSEM 3D Isolator Real Constants (18 values, units: mm-tonne-s-N-MPa) ---
+!   R( 1) = 12  | n_springs: Number of radial shear springs (integer stored as float, 4..16, default 12)
+!   R( 2) = 873.45333  | kh_b: Horizontal macroscopic asymptotic post-yield shear stiffness (N/mm)
+!   R( 3) = 18146.806  | fh_0: Horizontal macroscopic hysteretic force half-width (N)
+!   R( 4) = 0.11604318  | alpha_h: Horizontal per-spring exponential transition parameter (1/mm)
+!   R( 5) = 489.63568  | beta1_h: Horizontal macroscopic S-hardening force amplitude (N, >= 0)
+!   R( 6) = 0.032459852  | beta2_h: Horizontal S-hardening exponential rate (1/mm, >= 0)
+!   R( 7) = 4198.8951  | kv_bt: Vertical tension asymptotic stiffness for u_z > 0 (N/mm)
+!   R( 8) = 36289.287  | kv_bc: Vertical compression asymptotic stiffness for u_z < 0 (N/mm)
+!   R( 9) = 1.1584208  | gamma_s: Vertical tension-compression stiffness transition sharpness (1/mm, > 0)
+!   R(10) = 0.1679797  | u_s: Vertical tension-compression transition center offset (mm)
+!   R(11) = 2390.9701  | fv_0t: Vertical tension hysteretic half-width (N, > 0)
+!   R(12) = 12604.471  | fv_0c: Vertical compression hysteretic half-width (N, > 0)
+!   R(13) = 0.47184708  | alpha_vp: Vertical loading (du_z > 0) exponential transition rate (1/mm, > 0)
+!   R(14) = 0.5114452  | alpha_vm: Vertical unloading (du_z < 0) exponential transition rate (1/mm, > 0)
+!   R(15) = 0.98419638  | beta1_vt: Vertical tension exponential hardening amplitude (N, >= 0)
+!   R(16) = 0.009799161  | beta2_vt: Vertical tension exponential hardening rate (1/mm, >= 0)
+!   R(17) = 5.1174687  | beta1_vc: Vertical compression exponential hardening amplitude (N, >= 0)
+!   R(18) = 0.013715889  | beta2_vc: Vertical compression exponential hardening rate (1/mm, >= 0)
+R, _ISO_R, 12, 873.45333, 18146.806, 0.11604318, 489.63568, 0.032459852
+RMORE, 4198.8951, 36289.287, 1.1584208, 0.1679797, 2390.9701, 12604.471
+RMORE, 0.47184708, 0.5114452, 0.98419638, 0.009799161, 5.1174687, 0.013715889
+CMSEL, S, CM_ISOLATORS
+EMODIF, ALL, TYPE, _ISO_ET
+EMODIF, ALL, REAL, _ISO_R
+ALLSEL, ALL

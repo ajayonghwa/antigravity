@@ -1,0 +1,24 @@
+! ===========================================================================
+! ANSYS Workbench Command Snippet Template (USER300 VRM-MSEM 3D Isolator)
+! Unit System: mm-tonne-s-N-MPa
+!
+! How to use in ANSYS Workbench Mechanical:
+!   Option A (below): Insert directly under Connection > Spring (Workbench
+!             automatically defines `_sid` for the 2-node COMBIN14 spring).
+!             Do NOT insert /PREP7 or /SOLU here (runs inline in /PREP7).
+!   Option B: Use `generate_workbench_spring_snippet(..., target_cm_name="CM_ISO")`
+!             to swap an Element Named Selection of 2-node springs at once.
+! ===========================================================================
+USRELEM, 2, 3, LINE, 18, 36, 10, 0, 1, 0, 0
+USRDOF, DEFINE, UX, UY, UZ
+ET, _sid, USER300
+KEYOPT, _sid, 1, 0           ! 0 = Global X/Y shear + Z vertical (supports zero-length)
+                             ! 1 = Local Z along Node1->Node2 element axis
+
+! --- Example Real Constants (replace with fitter.py + apdl_export.py output) ---
+! R(1..6)   : n_springs, kh_b, fh_0, alpha_h, beta1_h, beta2_h
+! R(7..12)  : kv_bt, kv_bc, gamma_s, u_s, fv_0t, fv_0c
+! R(13..18) : alpha_vp, alpha_vm, beta1_vt, beta2_vt, beta1_vc, beta2_vc
+R,     _sid, 12,    850,   18000, 0.12, 1200, 0.025
+RMORE,       4000,  35000, 1.2,   0.3,  2500, 12000
+RMORE,       0.45,  0.65,  300,   0.15, 4500, 0.22
