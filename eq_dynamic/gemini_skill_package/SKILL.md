@@ -49,8 +49,19 @@ Coriolis terms, and gyroscopic terms are error-prone). Always use Python (`sympy
    - **Constraint satisfaction**: holonomic $|f_h(q(t))| < 10^{-5}$ and velocity $|f_{nh}(q, u)| < 10^{-5}$ (use Baumgarte stabilization $\alpha = \beta = 15$ for closed-loop linkages).
    - **Limiting/static sanity check**: verify static equilibrium or steady-state reactions (e.g., $N_c = mg$, self-locking $\mu \ge \tan\lambda$, Newton-Euler balance $\sum \mathbf{F} = m\mathbf{a}_G$).
 
-4. **Output Formats for the User's Local/Offline `eq_dynamic` Workbench**
-   - Present: (a) clear physical summary & LaTeX EOMs, (b) verification results, (c) peak displacements, accelerations, natural frequencies, and reaction forces for FEM.
+4. **Mandatory 9-Section Engineering Report Structure**
+   Always organize your final explanation into these 9 clear, human-readable sections:
+   1. **주어진 조건 (Given)**: geometry, physical parameters, operating regime
+   2. **얻고자 하는 것 (Objectives)**: target displacements, accelerations, reactions, frequencies, or stresses
+   3. **경계조건 및 초기조건 (Boundary, Constraint & Initial Conditions)**: holonomic/non-holonomic constraints and initial state
+   4. **가정 (Assumptions)**: rigid-body/lumped idealizations, friction/damping assumptions, linearization limits
+   5. **핵심 수식 및 풀이 방법 (Governing Equations & Method)**: formulation choice (Kane/Lagrange/Hamilton), $T, V$, and governing $M\dot{u} = F$
+   6. **중간 결과 (Intermediate Results)**: $t=0$ initial acceleration direction, energy trend, modal/Campbell results, key plots
+   7. **최종 결과 (Final Results)**: peak/mean displacements, accelerations, reaction forces (FEM load inputs), efficiencies/stresses
+   8. **검증 (Verification)**: energy conservation/passivity/work-energy balance, Kane vs. Lagrange check, constraint residuals, limiting sanity checks
+   9. **시도 및 실패 이력 / 한계점 (Tried & Failed Attempts / Limitations)**: document any modeling/formulation approach that failed or did not work and *why*, plus practical limits before FEM
+
+5. **Output Formats for the User's Local/Offline `eq_dynamic` Workbench**
    - When the user asks for an offline-ready spec for their local `eq_dynamic` workbench, output either:
      - A clean **JSON DSL spec** matching [dsl_schema.md](./references/dsl_schema.md) (for gears, ball/lead screws, helical/leaf springs, linkages, friction), OR
      - A `def build_model() -> DynamicsModel:` Python file following [02_sympy_cookbook.md](./references/02_sympy_cookbook.md).

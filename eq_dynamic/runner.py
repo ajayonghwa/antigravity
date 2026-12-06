@@ -63,6 +63,49 @@ def extract_json_block(response_text: str) -> Optional[str]:
     return m.group(0).strip() if m else None
 
 
+def extract_pre_code_notes(response_text: str) -> str:
+    """Extract the LLM's analytical mechanics plan written before the first fenced code block."""
+    idx = response_text.find("```")
+    if idx == -1:
+        return ""
+    notes = response_text[:idx].strip()
+    return notes[:1500] if len(notes) > 1500 else notes
+
+
+def _write_failure_report(out_dir: Path, prompt: str, attempt_history: List[Dict[str, str]]) -> Path:
+    """Save a readable failure summary report when all retries fail."""
+    lines = [
+        "# 해석 실패 요약 보고서 (Failure Summary)",
+        "",
+        "## 1. 주어진 조건 (Given)",
+        "",
+        prompt,
+        "",
+        "## 2. 시도 및 실패 이력 (Tried & Failed Attempts)",
+        "",
+        "| 시도 # | 모드 / 모델 | 결과 | 실패 원인 (에러 / 물리 검증 위반) |",
+        "| :---: | :--- | :---: | :--- |",
+    ]
+    for a in attempt_history:
+        reason = str(a.get("reason", "-")).replace("\n", " ").replace("|", "\\|")
+        if len(reason) > 260:
+            reason = reason[:257] + "..."
+        lines.append(f"| {a.get('attempt', '?')} | `{a.get('tag', '-')}` | **FAIL** | {reason} |")
+    lines.extend(
+        [
+            "",
+            "## 3. 권장 조치",
+            "",
+            "- DSL 미지원 특수 3D 기구인 경우 `/code` 모드로 전환해 보거나, `knowledge/02_sympy_cookbook.md` 패턴으로 직접 보정해 실행하세요.",
+            "- 각 시도별 원문 응답은 `llm_response_attempt*.md`에서 확인할 수 있습니다.",
+            "",
+        ]
+    )
+    p = out_dir / "failure_summary.md"
+    p.write_text("\n".join(lines), encoding="utf-8")
+    return p
+
+
 def run_dsl_problem(
     prompt: str,
     run_name: str,
@@ -78,6 +121,8 @@ def run_dsl_problem(
     sys_msg = {"role": "system", "content": build_dsl_system_prompt()}
     base_user_msg = {"role": "user", "content": prompt}
     messages: List[Dict[str, str]] = [sys_msg, base_user_msg]
+    attempt_history: List[Dict[str, object]] = []
+    first_plan_notes = ""
 
     for attempt in range(1, max_retries + 1):
         print(f"\n--- DSL Attempt {attempt}/{max_retries} ({backend}:{model}) ---")
@@ -85,11 +130,14 @@ def run_dsl_problem(
         reply = call_local_llm(messages, backend=backend, base_url=base_url, model=model)
         print(f"LLM responded in {time.time() - t0:.1f}s ({len(reply)} chars)")
         (out_dir / f"llm_response_attempt{attempt}.md").write_text(reply, encoding="utf-8")
+        if not first_plan_notes:
+            first_plan_notes = extract_pre_code_notes(reply)
 
         raw_json = extract_json_block(reply)
         if not raw_json:
             err = "No ```json``` block found."
             print(f"[ERROR] {err}")
+            attempt_history.append({"attempt": attempt, "tag": f"dsl/{model}", "passed": False, "reason": err})
             messages = [sys_msg, base_user_msg, {"role": "user", "content": f"{err} Output ONE ```json``` block."}]
             continue
 
@@ -100,15 +148,31 @@ def run_dsl_problem(
             sim = simulate_model(dyn_model)
             verif = verify_model(dyn_model, sim)
             print(verif.summary_text())
-            report_path = generate_report(dyn_model, sim, verif, out_dir)
-            print(f"REPORT_PATH={report_path}")
             if verif.passed:
+                attempt_history.append(
+                    {"attempt": attempt, "tag": f"dsl/{model}", "passed": True, "reason": "All physics checks passed"}
+                )
+                report_path = generate_report(
+                    dyn_model,
+                    sim,
+                    verif,
+                    out_dir,
+                    problem_statement=prompt,
+                    attempt_history=attempt_history,
+                    llm_plan_notes=first_plan_notes or None,
+                )
+                print(f"REPORT_PATH={report_path}")
                 print(f"\n[SUCCESS] DSL compiled, simulated, and verified in: {out_dir}")
                 return True, out_dir
-            err_msg = verif.summary_text()
+            failed_checks = [f"{c.name} ({c.value})" for c in verif.checks if c.severity == "FAIL"]
+            err_msg = "Physics verification FAIL: " + "; ".join(failed_checks)
+            attempt_history.append({"attempt": attempt, "tag": f"dsl/{model}", "passed": False, "reason": err_msg})
+            err_feedback = verif.summary_text()
         except Exception as exc:
             err_msg = f"{type(exc).__name__}: {exc}"
             print(f"[ERROR] {err_msg}")
+            attempt_history.append({"attempt": attempt, "tag": f"dsl/{model}", "passed": False, "reason": err_msg})
+            err_feedback = err_msg
 
         messages = [
             sys_msg,
@@ -116,11 +180,12 @@ def run_dsl_problem(
             {"role": "assistant", "content": f"```json\n{raw_json}\n```"},
             {
                 "role": "user",
-                "content": f"The JSON failed compilation/verification:\n{err_msg}\nFix it and output ONLY the corrected ```json``` block.",
+                "content": f"The JSON failed compilation/verification:\n{err_feedback}\nFix it and output ONLY the corrected ```json``` block.",
             },
         ]
 
-    print(f"\n[FAILED] Exhausted {max_retries} DSL attempts. Inspect: {out_dir}")
+    fail_rpt = _write_failure_report(out_dir, prompt, attempt_history)
+    print(f"\n[FAILED] Exhausted {max_retries} DSL attempts. Failure summary: {fail_rpt}")
     return False, out_dir
 
 
@@ -210,10 +275,29 @@ def extract_python_code(response_text: str) -> Optional[str]:
     return max(blocks, key=len).strip() + "\n"
 
 
-def execute_and_verify(model_script: Path, out_dir: Path, python_exe: str) -> Tuple[bool, str]:
+def execute_and_verify(
+    model_script: Path,
+    out_dir: Path,
+    python_exe: str,
+    problem_statement: Optional[str] = None,
+    attempt_history: Optional[List[Dict[str, object]]] = None,
+    llm_plan_notes: Optional[str] = None,
+) -> Tuple[bool, str]:
     """Run generated model script in a clean subprocess, simulate, verify physics, and build report."""
+    meta_file = out_dir / "_report_meta.json"
+    meta_file.write_text(
+        json.dumps(
+            {
+                "problem_statement": problem_statement,
+                "attempt_history": attempt_history or [],
+                "llm_plan_notes": llm_plan_notes,
+            },
+            ensure_ascii=False,
+        ),
+        encoding="utf-8",
+    )
     driver_code = f"""
-import importlib.util, sys, traceback
+import importlib.util, json, sys
 from pathlib import Path
 
 ROOT = Path({str(ROOT)!r})
@@ -221,6 +305,7 @@ sys.path.insert(0, str(ROOT))
 
 from core import simulate_model, verify_model, generate_report
 
+meta = json.loads(Path({str(meta_file)!r}).read_text(encoding="utf-8"))
 spec = importlib.util.spec_from_file_location("gen_model", {str(model_script)!r})
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -229,7 +314,18 @@ model = mod.build_model()
 sim = simulate_model(model)
 verif = verify_model(model, sim)
 print(verif.summary_text())
-report_path = generate_report(model, sim, verif, {str(out_dir)!r})
+hist = list(meta.get("attempt_history", []))
+if verif.passed:
+    hist.append({{"attempt": len(hist) + 1, "tag": "code", "passed": True, "reason": "All physics checks passed"}})
+report_path = generate_report(
+    model,
+    sim,
+    verif,
+    {str(out_dir)!r},
+    problem_statement=meta.get("problem_statement"),
+    attempt_history=hist,
+    llm_plan_notes=meta.get("llm_plan_notes"),
+)
 print(f"REPORT_PATH={{report_path}}")
 if not verif.passed:
     sys.exit(2)
@@ -263,6 +359,8 @@ def run_problem(
     sys_msg = {"role": "system", "content": build_system_prompt(knowledge)}
     base_user_msg = {"role": "user", "content": prompt}
     messages: List[Dict[str, str]] = [sys_msg, base_user_msg]
+    attempt_history: List[Dict[str, object]] = []
+    first_plan_notes = ""
 
     for attempt in range(1, max_retries + 1):
         print(f"\n--- Attempt {attempt}/{max_retries} ({backend}:{model}) ---")
@@ -272,10 +370,14 @@ def run_problem(
         print(f"LLM responded in {elapsed:.1f}s ({len(reply)} chars)")
 
         (out_dir / f"llm_response_attempt{attempt}.md").write_text(reply, encoding="utf-8")
+        if not first_plan_notes:
+            first_plan_notes = extract_pre_code_notes(reply)
+
         code = extract_python_code(reply)
         if not code:
             err = "No ```python``` code block containing `def build_model()` was found in your reply."
             print(f"[ERROR] {err}")
+            attempt_history.append({"attempt": attempt, "tag": f"code/{model}", "passed": False, "reason": err})
             # Stateless compact retry to prevent context bloat on small local LLMs
             messages = [
                 sys_msg,
@@ -290,11 +392,23 @@ def run_problem(
         script_path = out_dir / "generated_model.py"
         script_path.write_text(code, encoding="utf-8")
 
-        ok, output = execute_and_verify(script_path, out_dir, python_exe=python_exe)
+        ok, output = execute_and_verify(
+            script_path,
+            out_dir,
+            python_exe=python_exe,
+            problem_statement=prompt,
+            attempt_history=attempt_history,
+            llm_plan_notes=first_plan_notes or None,
+        )
         print(output)
         if ok:
             print(f"\n[SUCCESS] Verified model & report saved in: {out_dir}")
             return True, out_dir
+
+        # Extract concise failure reason (last error line or FAIL lines)
+        fail_lines = [ln.strip() for ln in output.splitlines() if "[FAIL]" in ln or "Error:" in ln]
+        concise_reason = " | ".join(fail_lines[-2:]) if fail_lines else output.splitlines()[-1]
+        attempt_history.append({"attempt": attempt, "tag": f"code/{model}", "passed": False, "reason": concise_reason})
 
         # Stateless compact repair prompt: keep ONLY system + task + latest code + exact error
         messages = [
@@ -312,7 +426,8 @@ def run_problem(
             },
         ]
 
-    print(f"\n[FAILED] Exhausted {max_retries} attempts. Inspect logs in: {out_dir}")
+    fail_rpt = _write_failure_report(out_dir, prompt, attempt_history)
+    print(f"\n[FAILED] Exhausted {max_retries} attempts. Failure summary: {fail_rpt}")
     return False, out_dir
 
 

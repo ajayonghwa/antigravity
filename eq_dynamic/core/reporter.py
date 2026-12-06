@@ -1,4 +1,4 @@
-"""Automatic Markdown + LaTeX + Matplotlib diagnostic report generator."""
+"""Automatic 9-Section Korean Engineering Report (Markdown + LaTeX + Plots + FEM CSV) generator."""
 
 from __future__ import annotations
 
@@ -111,29 +111,65 @@ def _save_standard_plots(
 
 
 def _format_symbolic_eoms(model: DynamicsModel) -> str:
-    """Format concise LaTeX equations of motion for the report."""
+    """Format concise LaTeX equations of motion (T, V, M, F) for the report."""
+    lines: List[str] = []
+    if model.kinetic_energy is not None:
+        t_latex = sp.latex(model.kinetic_energy)
+        if len(t_latex) <= 600:
+            lines.append("**운동에너지 ($T$):**\n")
+            lines.append(f"$$\nT = {t_latex}\n$$\n")
+    if model.potential_energy is not None:
+        v_latex = sp.latex(model.potential_energy)
+        if len(v_latex) <= 600:
+            lines.append("**위치에너지 ($V$):**\n")
+            lines.append(f"$$\nV = {v_latex}\n$$\n")
+
     M_dyn, F_dyn = model.get_dynamic_matrices()
-    lines = []
-    if M_dyn.rows <= 6:
-        lines.append("Dynamic mass matrix $M$ and forcing vector $F$ satisfying $M \\dot{u} = F$:\n")
+    if model.method == "kane" and model.auxiliary_symbols:
+        zero_r = {sym: 0 for sym in model.auxiliary_symbols}
+        M_dyn = M_dyn.xreplace(zero_r)
+        F_dyn = F_dyn.xreplace(zero_r)
+
+    m_latex = sp.latex(M_dyn)
+    f_latex = sp.latex(F_dyn)
+    if M_dyn.rows <= 6 and len(m_latex) + len(f_latex) <= 3500:
+        lines.append("표준 운동방정식 $M(q)\\dot{u} = F(q, u, t)$:\n")
         lines.append("```latex")
-        lines.append("M = " + sp.latex(M_dyn))
-        lines.append("F = " + sp.latex(F_dyn))
+        lines.append("M = " + m_latex)
+        lines.append("F = " + f_latex)
         lines.append("```")
     else:
         lines.append(
-            f"System dimension: $M \\in \\mathbb{{R}}^{{{M_dyn.rows} \\times {M_dyn.cols}}}$. "
-            "(Omitted full symbolic expansion due to expression length.)"
+            f"- 지배방정식 행렬 차원: $M \\in \\mathbb{{R}}^{{{M_dyn.rows} \\times {M_dyn.cols}}}$ "
+            "(수식 길이가 길어 전체 기호 전개는 생략하고, SymPy CSE 컴파일 후 수치 해석에 직접 사용함)."
         )
-    if model.holonomic_constraints:
-        lines.append("\n**Holonomic constraints ($f_h(q) = 0$):**\n")
-        for i, eq in enumerate(model.holonomic_constraints):
-            lines.append(f"- $h_{{{i+1}}}: {sp.latex(eq)} = 0$")
-    if model.nonholonomic_constraints:
-        lines.append("\n**Non-holonomic constraints ($f_{nh}(q, u) = 0$):**\n")
-        for i, eq in enumerate(model.nonholonomic_constraints):
-            lines.append(f"- $nh_{{{i+1}}}: {sp.latex(eq)} = 0$")
     return "\n".join(lines)
+
+
+def _infer_assumptions(model: DynamicsModel, extra_assumptions: Optional[List[str]] = None) -> List[str]:
+    """Build a clear, physically accurate list of modeling assumptions."""
+    assumptions: List[str] = [
+        "구성 부재는 강체(Rigid Body) 또는 집중 질량(Lumped Parameter)으로 이상화함 (연속체 국부 탄성 변형 미포함).",
+        "조인트 및 구속면의 유격(백래시/틈새)과 변형은 별도 탄성 요소로 명시하지 않는 한 이상적·무일(workless) 구속으로 가정함.",
+    ]
+    if model.is_conservative:
+        assumptions.append("보존계 가정: 내부 감쇠·마찰 및 외부 구동 에너지 유입이 없어 총 기계적 에너지 $E = T + V$가 보존됨.")
+    elif not model.has_external_forcing:
+        assumptions.append("수동 소산계 가정: 외부 구동력 없이 점성 감쇠 또는 마찰에 의해 에너지가 단조 감소($dE/dt \\le 0$)함.")
+    else:
+        assumptions.append("구동/외력 비보존계 가정: 외부 토크·힘 및 감쇠/마찰이 함께 작용하며 일-에너지 정리($\\Delta E = \\int P_{nc}\\,dt$)를 만족함.")
+
+    if model.holonomic_constraints:
+        if model.baumgarte_alpha > 0.0 or model.baumgarte_beta > 0.0:
+            assumptions.append(
+                f"폐루프/기구학 홀로노믹 구속의 장기 적분 표류(drift)를 억제하기 위해 Baumgarte 안정화($\\alpha={model.baumgarte_alpha:g}, \\beta={model.baumgarte_beta:g}$)를 적용함."
+            )
+    if model.nonholonomic_constraints and not model.holonomic_constraints:
+        assumptions.append("구름 접촉 등 속도 구속은 미끄러짐 없는(no-slip) 비홀로노믹 조건으로 가정함 (반력비 $|F_f|/N_c$로 사후 검토).")
+
+    if extra_assumptions:
+        assumptions.extend(extra_assumptions)
+    return assumptions
 
 
 def generate_report(
@@ -142,8 +178,13 @@ def generate_report(
     verif: VerificationReport,
     out_dir: str | Path,
     modal_info: Optional[Dict[str, Any]] = None,
+    problem_statement: Optional[str] = None,
+    objectives: Optional[List[str]] = None,
+    assumptions: Optional[List[str]] = None,
+    attempt_history: Optional[List[Dict[str, Any]]] = None,
+    llm_plan_notes: Optional[str] = None,
 ) -> Path:
-    """Generate plots and a self-contained Markdown report in `out_dir`."""
+    """Generate plots, FEM CSV, and a structured 9-section Korean engineering report in `out_dir`."""
     out_path = Path(out_dir)
     out_path.mkdir(parents=True, exist_ok=True)
 
@@ -180,84 +221,206 @@ def generate_report(
         comments="",
     )
 
-    md: List[str] = [
-        f"# {model.name}",
-        "",
-        model.description,
-        "",
-        f"- **Formulation**: `{model.method}`",
-        f"- **Coordinates ($q$)**: `{', '.join(sim.q_names)}` (dependent: `{len(model.q_dep)}`)",
-        f"- **Speeds ($u$)**: `{', '.join(sim.u_names)}` (dependent: `{len(model.u_dep)}`)",
-        f"- **Conservative**: `{model.is_conservative}`",
-        "",
-        "## 1. 5-Second Physics Sanity Card",
-        "",
-        verif.sanity_card_markdown() or "_No sanity summary available._",
-        "",
-        "## 2. Physics Verification Scoreboard",
-        "",
-        verif.to_markdown(),
-        "",
-        "## 2. Parameters & Initial Conditions",
-        "",
-        "**Parameters**: " + ", ".join(f"`{k} = {v}`" for k, v in sim.params_used.items()),
-        "",
-        "**Initial State**: " + ", ".join(f"`{k}(0) = {v:.4g}`" for k, v in sim.y0_used.items()),
-        "",
-        "## 3. Peak Dynamic Quantities",
-        "",
-        "| Quantity | Min | Max | Peak |·| |",
-        "| :--- | ---: | ---: | ---: |",
+    # Auto-derive objectives list if not explicitly provided
+    obj_list = list(objectives) if objectives else [
+        f"일반화 좌표(`{', '.join(sim.q_names)}`)의 시간 영역 변위·속도·가속도 거동 산출",
+        "기계적 에너지($T, V, E$) 변화 및 물리적 정합성 검증",
     ]
+    if sim.reactions and not objectives:
+        obj_list.append(
+            f"구속/접촉/핀 반력(`{', '.join(sim.reactions.keys())}`) 추출 및 FEM 하중 입력용 CSV 생성"
+        )
+    if sim.observables and not objectives:
+        obj_list.append(f"주요 공학 관측량(`{', '.join(sim.observables.keys())}`) 평가")
+    if modal_info is not None and not objectives:
+        obj_list.append("평형점 근방 선형화를 통한 고유진동수 및 감쇠비 산출")
 
-    for i, name in enumerate(sim.q_names):
-        arr = sim.q[:, i]
-        md.append(f"| `{name}` | {np.min(arr):.4g} | {np.max(arr):.4g} | {np.max(np.abs(arr)):.4g} |")
-    for i, name in enumerate(sim.u_names):
-        arr = sim.u_dot[:, i]
-        md.append(f"| `d({name})/dt` | {np.min(arr):.4g} | {np.max(arr):.4g} | {np.max(np.abs(arr)):.4g} |")
-    for r_name, r_vals in sim.reactions.items():
+    regime_kr = (
+        "보존계 (Conservative)"
+        if model.is_conservative
+        else ("수동 감쇠/마찰계 (Passive Dissipative)" if not model.has_external_forcing else "구동/외력 비보존계 (Actuated / Forced)")
+    )
+    method_kr = "Kane's Method (`KanesMethod`)" if model.method == "kane" else "Lagrange's Method (`LagrangesMethod`)"
+
+    md: List[str] = [
+        f"# {model.name} — 해석역학 공학 보고서",
+        "",
+        "## 1. 주어진 조건 (Given)",
+        "",
+        problem_statement.strip() if problem_statement else model.description,
+        "",
+        f"- **시스템 성격**: {regime_kr}",
+        f"- **자유도 / 좌표**: 독립 `{len(model.q_ind)}`개 / 종속 `{len(model.q_dep)}`개 (`q = [{', '.join(sim.q_names)}]`, `u = [{', '.join(sim.u_names)}]`)",
+        "",
+        "| 물리 파라미터 | 적용값 (SI) |",
+        "| :--- | ---: |",
+    ]
+    for k, v in sim.params_used.items():
+        md.append(f"| `{k}` | `{v:.6g}` |")
+
+    md.extend(["", "## 2. 얻고자 하는 것 (Objectives)", ""])
+    for item in obj_list:
+        md.append(f"- {item}")
+
+    md.extend(
+        [
+            "",
+            "## 3. 경계조건 및 초기조건 (Boundary, Constraint & Initial Conditions)",
+            "",
+            f"- **해석 구간 / 적분기**: `t = [{sim.t[0]:g}, {sim.t[-1]:g}] s` ({len(sim.t)} steps), `{model.integrator}` (`rtol={model.rtol:.1e}`, `atol={model.atol:.1e}`)",
+        ]
+    )
+    if model.holonomic_constraints:
+        md.append("- **홀로노믹 구속조건 ($f_h(q) = 0$)**:")
+        for i, eq in enumerate(model.holonomic_constraints):
+            md.append(f"  - $h_{{{i+1}}}: {sp.latex(eq)} = 0$")
+    if model.nonholonomic_constraints:
+        md.append("- **속도 / 비홀로노믹 구속조건 ($f_{nh}(q, u) = 0$)**:")
+        for i, eq in enumerate(model.nonholonomic_constraints):
+            md.append(f"  - $nh_{{{i+1}}}: {sp.latex(eq)} = 0$")
+    if not model.holonomic_constraints and not model.nonholonomic_constraints:
+        md.append("- **기구학 구속조건**: 독립 일반화 좌표로 표현된 비구속 개루프(unconstrained) 시스템")
+
+    md.extend(
+        [
+            "",
+            "**초기조건 ($t = t_0$, 구속 다양체 투영 후 실제 적용값):**",
+            "",
+            "| 상태 변수 | 초기값 |",
+            "| :--- | ---: |",
+        ]
+    )
+    for k, v in sim.y0_used.items():
+        md.append(f"| `{k}(0)` | `{v:.6g}` |")
+
+    md.extend(["", "## 4. 가정 (Assumptions)", ""])
+    for a in _infer_assumptions(model, assumptions):
+        md.append(f"- {a}")
+
+    md.extend(
+        [
+            "",
+            "## 5. 핵심 수식 및 풀이 방법 (Governing Equations & Method)",
+            "",
+            f"- **정식화 기법**: {method_kr}",
+        ]
+    )
+    if model.auxiliary_symbols:
         md.append(
-            f"| Reaction `{r_name}` | {np.min(r_vals):.4g} | {np.max(r_vals):.4g} | {np.max(np.abs(r_vals)):.4g} |"
+            f"- **반력 추출 방식**: Kane 보조 일반화 속도(`u_auxiliary`)를 도입해 미지 반력 `{', '.join(str(s) for s in model.auxiliary_symbols)}`을 운동방정식과 분리하여 선형 연립식으로 정확 추출"
         )
-    for o_name, o_vals in sim.observables.items():
-        md.append(
-            f"| Observable `{o_name}` | {np.min(o_vals):.4g} | {np.max(o_vals):.4g} | {np.max(np.abs(o_vals)):.4g} |"
-        )
+    if llm_plan_notes:
+        md.extend(["", "### 모델링 수립 메모", "", llm_plan_notes.strip()])
+    md.extend(["", _format_symbolic_eoms(model)])
+
+    md.extend(
+        [
+            "",
+            "## 6. 중간 결과 (Intermediate Results)",
+            "",
+            "### 6-1. 5초 검수용 물리 요약 카드",
+            "",
+            verif.sanity_card_markdown() or "_요약 정보 없음_",
+        ]
+    )
 
     if modal_info is not None:
         md.extend(
             [
                 "",
-                "## 4. Linearized Modal Analysis",
+                "### 6-2. 평형점 근방 선형화 고유진동수 / 모드 해석",
                 "",
-                "| Mode | Eigenvalue | $\\omega_n$ [rad/s] | $f_n$ [Hz] | $\\zeta$ |",
+                "| Mode | Eigenvalue | $\\omega_n$ [rad/s] | $f_n$ [Hz] | 감쇠비 $\\zeta$ |",
                 "| :---: | :--- | ---: | ---: | ---: |",
             ]
         )
-        for idx, m in enumerate(modal_info["modes"], start=1):
-            ev = m["eigenvalue"]
+        for idx, m_info in enumerate(modal_info["modes"], start=1):
+            ev = m_info["eigenvalue"]
             md.append(
-                f"| {idx} | `{ev.real:+.4g} {ev.imag:+.4g}j` | {m['wn_rad_s']:.4g} | {m['fn_hz']:.4g} | {m['damping_ratio']:.4g} |"
+                f"| {idx} | `{ev.real:+.4g} {ev.imag:+.4g}j` | {m_info['wn_rad_s']:.4g} | {m_info['fn_hz']:.4g} | {m_info['damping_ratio']:.4g} |"
             )
 
-    md.extend(
-        [
-            "",
-            "## 5. Symbolic Equations of Motion",
-            "",
-            _format_symbolic_eoms(model),
-            "",
-            "## 6. Diagnostic Plots",
-            "",
-        ]
-    )
+    md.extend(["", "### 6-3. 시간 영역 / 주파수 진단 그래프", ""])
     for p in plot_paths:
         md.append(f"![{p.stem}]({p.name})")
         md.append("")
 
+    md.extend(
+        [
+            "## 7. 최종 결과 (Final Engineering Results)",
+            "",
+            "| 항목 (Quantity) | Min | Mean | Max | Peak $|\\cdot|$ |",
+            "| :--- | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for i, name in enumerate(sim.q_names):
+        arr = sim.q[:, i]
+        md.append(
+            f"| 변위 `{name}` | {np.min(arr):.4g} | {np.mean(arr):.4g} | {np.max(arr):.4g} | {np.max(np.abs(arr)):.4g} |"
+        )
+    for i, name in enumerate(sim.u_names):
+        arr = sim.u_dot[:, i]
+        md.append(
+            f"| 가속도 `d({name})/dt` | {np.min(arr):.4g} | {np.mean(arr):.4g} | {np.max(arr):.4g} | {np.max(np.abs(arr)):.4g} |"
+        )
+    for r_name, r_vals in sim.reactions.items():
+        md.append(
+            f"| 반력 `{r_name}` | {np.min(r_vals):.4g} | {np.mean(r_vals):.4g} | {np.max(r_vals):.4g} | {np.max(np.abs(r_vals)):.4g} |"
+        )
+    for o_name, o_vals in sim.observables.items():
+        md.append(
+            f"| 관측량 `{o_name}` | {np.min(o_vals):.4g} | {np.mean(o_vals):.4g} | {np.max(o_vals):.4g} | {np.max(np.abs(o_vals)):.4g} |"
+        )
+
+    md.extend(
+        [
+            "",
+            f"- **FEM / 후처리용 시계열 CSV**: [`reactions_and_motion.csv`](reactions_and_motion.csv)",
+        ]
+    )
     if model.notes:
-        md.extend(["## Notes", "", model.notes, ""])
+        md.extend(["", "### 공학 특기사항 (기계요소 효율 / 임계속도 / 참고)", "", model.notes])
+
+    md.extend(
+        [
+            "",
+            "## 8. 검증 (Verification)",
+            "",
+            verif.to_markdown(),
+            "",
+            "## 9. 시도 및 실패 이력 / 한계점 (Tried & Failed Attempts / Limitations)",
+            "",
+        ]
+    )
+
+    if attempt_history:
+        failed_attempts = [a for a in attempt_history if not a.get("passed", False)]
+        if failed_attempts:
+            md.extend(
+                [
+                    "| 시도 # | 모드 / 모델 | 결과 | 실패 원인 (에러 / 검증 위반) |",
+                    "| :---: | :--- | :---: | :--- |",
+                ]
+            )
+            for a in attempt_history:
+                st = "PASS" if a.get("passed") else "**FAIL**"
+                reason = str(a.get("reason", "-")).replace("\n", " ").replace("|", "\\|")
+                if len(reason) > 220:
+                    reason = reason[:217] + "..."
+                md.append(f"| {a.get('attempt', '?')} | `{a.get('tag', '-')}` | {st} | {reason} |")
+        else:
+            md.append(
+                f"- **시도 이력**: 1차 시도(`{attempt_history[0].get('tag', 'model')}`)에서 오류 없이 모든 물리 검증을 통과했습니다."
+            )
+    else:
+        md.append("- **시도 이력**: 검증된 기준 모델로 1회 실행 완료 (실패한 사전 시도 없음).")
+
+    md.extend(
+        [
+            "- **적용 한계 및 다음 단계**: 본 해석은 집중매개변수·강체 해석역학 기반이므로, 복잡한 3D 형상의 국부 응력 집중·탄성 변형·다중 간헐 접촉이 중요할 경우 위 `reactions_and_motion.csv`의 동하중을 FEM(ANSYS 등)에 입력해 상세 검증하는 것을 권장합니다.",
+            "",
+        ]
+    )
 
     report_file = out_path / "report.md"
     report_file.write_text("\n".join(md), encoding="utf-8")
