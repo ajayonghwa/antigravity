@@ -26,6 +26,7 @@ elastomeric_vrm/
 │   ├── isolator_3d.py                # ANSYS USER300 1:1 Python 트윈 (6-DOF, KeyOpt(1)=0/1)
 │   ├── fitter.py                     # 시험 CSV -> 파라미터 자동 피팅 (DE + TRF 하이브리드)
 │   ├── apdl_export.py                # Workbench + Classic MAPDL Command Snippet 자동 생성기
+│   ├── workbench_material_estimator.py # Workbench 3D 솔리드 기본물성(Yeoh+Prony) 자동 산출기 (원통/중공/사각/적층 원뿔대)
 │   └── llm_assistant.py              # 오프라인 Local LLM (Ollama gemma4:e4b / PolyStrata :8080/v1) 파이프라인
 ├── run_llm_assistant.py              # Local LLM CLI 실행기
 ├── run_llm_assistant_win.bat         # 오프라인 Windows 11 원클릭 실행 배치파일

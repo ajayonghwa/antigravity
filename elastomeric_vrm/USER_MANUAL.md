@@ -14,6 +14,7 @@
 5. [ANSYS Workbench Mechanical 적용 방법](#5-ansys-workbench-mechanical-적용-방법)
 6. [검증 결과 및 트러블슈팅 체크리스트](#6-검증-결과-및-트러블슈팅-체크리스트)
 7. [오프라인 Local LLM 연동 (데이터 → 피팅 → APDL 자동 생성)](#7-오프라인-local-llm-연동-데이터--피팅--apdl-자동-생성)
+8. [Workbench 3D 솔리드 기본 물성(`Yeoh` + `Prony`) 자동 산출 (레거시 길 ①)](#8-workbench-3d-솔리드-기본-물성yeoh--prony-자동-산출-레거시-길-①)
 
 ---
 
@@ -273,5 +274,34 @@ python elastomeric_vrm/run_llm_assistant.py \
 ### 7.3 자동 생성되는 출력 파일 (`--out` 폴더)
 * `workbench_snippet.inp` — Workbench Mechanical (`Connection > Spring` `_sid` 또는 Named Selection) 복사용 APDL
 * `mapdl_standalone.inp` — Classic Mechanical APDL (`/PREP7` ~ `/SOLU`) 독립 실행용 APDL
-* `fit_report.json` — LLM 해석 계획, 18개 `RealConst`, `NRMSE`·`$R^2$`·소산에너지 오차·단조성 여유 기록
+* `fit_report.json` — LLM 해석 계획, 20개 `RealConst`, `NRMSE`·`$R^2$`·소산에너지 오차·단조성 여유 기록
+
+---
+
+## 8. Workbench 3D 솔리드 기본 물성(`Yeoh` + `Prony`) 자동 산출 (레거시 길 ①)
+
+커스텀 `USER300` 대신 고무 형상을 3D 솔리드로 직접 모델링하고 **Workbench `Engineering Data` 기본 내장 카드(`Yeoh 3rd Order` + `Prony Shear Relaxation` 또는 `Rayleigh/DMPRAT`)**를 입력하고 싶을 때, **[workbench_material_estimator.py](src/workbench_material_estimator.py)**가 피팅된 `Isolator3DParams`와 고무 치수로부터 입력 숫자표를 자동 산출합니다.
+
+### 8.1 지원 형상 (단층 및 다층 적층 지원)
+* `cylinder_geometry(diameter, layer_thickness, n_layers)` — 원통형 적층
+* `hollow_cylinder_geometry(d_outer, d_inner, layer_thickness, n_layers, inner_bonded)` — 중공/납심 원통형 적층
+* `rectangular_geometry(width_a, depth_b, layer_thickness, n_layers)` — 직사각형 적층
+* `frustum_geometry(d_top, d_bot, layer_thicknesses, shim_thickness)` — **원뿔대 (단층 또는 2층 이상 적층, 각 층별 지름·경사 측면적·형상계수 $S_i$ 자동 계산)**
+* `custom_layers_geometry(name, [(A_top, A_bot, A_free, t), ...])` — CAD 측정 임의 형상
+
+### 8.2 실행 예시 (2층 원뿔대 고무)
+```python
+from elastomeric_vrm.src.workbench_material_estimator import (
+    frustum_geometry,
+    estimate_workbench_solid_material,
+)
+
+# 윗지름 180 mm, 아랫지름 240 mm, 고무 15 mm x 2층, 중간 철판 3 mm
+geom = frustum_geometry(d_top=180.0, d_bot=240.0, layer_thicknesses=[15.0, 15.0], shim_thickness=3.0)
+
+# 관심 주기 T = 2.0 s (0.5 Hz), 기준 전단변형률 100%, Prony 1항 (광대역은 n_prony=3)
+est = estimate_workbench_solid_material(params, geom, target_period_sec=2.0, ref_shear_strain=1.0, n_prony=1)
+print(est.format_korean_table())           # Workbench Engineering Data 복사용 숫자표
+print(est.to_apdl_material_commands())     # APDL TB,HYPER(YEOH) + TB,PRONY 카드
+```
 
