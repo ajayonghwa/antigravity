@@ -11,7 +11,8 @@
 3. [사용 방법 A — 인터랙티브 HTML 스튜디오 (1축 / 3축)](#3-사용-방법-a--인터랙티브-html-스튜디오-1축--3축)
 4. [사용 방법 B — Python 엔진 · 배치 최적화 · 고해상도 플롯](#4-사용-방법-b--python-엔진--배치-최적화--고해상도-플롯)
 5. [오프라인 Windows 11 PC로 옮기는 방법](#5-오프라인-windows-11-pc로-옮기는-방법)
-6. [실무 설계 체크리스트 & 트러블슈팅](#6-실무-설계-체크리스트--트러블슈팅)
+6. [ANSYS 요소화 — USER300 UPF & 무빌드 COMBIN39 가이드](#6-ansys-요소화--user300-upf--무빌드-combin39-가이드)
+7. [실무 설계 체크리스트 & 트러블슈팅](#7-실무-설계-체크리스트--트러블슈팅)
 
 ---
 
@@ -240,11 +241,48 @@ python -m unittest discover -s crash_pad/tests -v
 python crash_pad/examples/run_demo_3d_method1.py
 ```
 
-`Ran 22 tests ... OK`가 출력되면 오프라인 이식이 100% 완료된 것입니다.
+`Ran 31 tests ... OK`가 출력되면 오프라인 이식이 100% 완료된 것입니다.
 
 ---
 
-## 6. 실무 설계 체크리스트 & 트러블슈팅
+## 6. ANSYS 요소화 — USER300 UPF & 무빌드 COMBIN39 가이드
+
+확관형 크래시패드를 ANSYS Workbench Mechanical / MAPDL에서 2-노드 선 요소(`UX, UY, UZ` 3자유도 → **양끝 구면 조인트 2력 부재** 자동 구현)로 바로 해석할 수 있습니다.
+
+### 6.1 구성 파일 (`crash_pad/upf/`)
+- `userelem.F`: ANSYS 공식 60-인자, 고정형식($\le 72$열) Fortran `USER300` 요소 (`NLGEOM,ON` 대변형 기하강성 + Cowper–Symonds 속도감쇠 행렬 `eDamp` + 틸트각·바닥치기 `RsltVar` 출력)
+- `upf_config.py` / `element_twin.py`: `RealConst(1..14)`, `saveVars(1..8)`, `RsltVar(1..8)` 단일 진실 공급원 & Python 1:1 디지털 트윈
+- `apdl_export.py`: Workbench Spring용 `USER300` Snippet, 방법 ① 6패드 일괄 치환 매크로, **DLL 불필요 `COMBIN39` 간편 근사 Snippet** 자동 생성
+- `build_upf_win_v261.bat`: 오프라인 Windows 11 (ANSYS 2026 R1 `v261` / 2024 R2 `v242`) 원클릭 UPF DLL 빌드 배치파일
+
+### 6.2 `RealConst(1..14)` & `RsltVar(1..8)` 규격 (기본 단위계: `mm-tonne-s-N-MPa`)
+- `R(1..6)`: `D_i0` [mm], `t_0` [mm], `D_m` [mm], `alpha_deg` [°], `L_stroke` [mm], `L_tube` [mm]
+- `R(7..12)`: `mu` [-], `E_mod` [MPa], `sigma_y` [MPa], `K_hard` [MPa], `n_hard` [-], `cs_D` [s⁻¹] *(0이면 속도효과 해제)*
+- `R(13..14)`: `cs_q` [-], `n_par` [ea]
+- `KEYOPT(1)`: `0` = 압축 전용(방법 ① 6패드), `1` = 인장·압축 양용 / `KEYOPT(2)`: `0` = Tresca, `1` = von Mises
+- `RsltVar(1..8)` (NMISC 후처리): `stroke`, `s_pl_pos`, `f_axial`, `k_t_axial`, `tilt_deg`, `tilt_max`, `bot_flag`, `tot_work`
+
+### 6.3 오프라인 Windows 11에서 ANSYS UPF DLL 빌드 및 Workbench 적용
+
+1. **사전 설치**: Windows 11 PC에 **Visual Studio 2022 (C++ 데스크톱 개발)** + **Intel oneAPI Base & HPC Toolkit** 설치.
+2. **DLL 빌드**: `crash_pad\upf\build_upf_win_v261.bat` 실행 → `crash_pad\upf\build_dll\` 안에 `.dll` 생성.
+   *(참고: oneAPI 2025+ 환경에서 ANSYS의 `ANSUSERSHARED.bat`이 `ifort`를 호출하면 복사본에서 `ifx`로 교체)*
+3. **환경변수 등록 (PC당 1회)**:
+   ```cmd
+   setx ANS_USER_PATH_261 "C:\work\crash_pad\upf\build_dll"
+   ```
+   등록 후 ANSYS Workbench를 재시작합니다.
+4. **Command Snippet 생성 및 삽입**:
+   ```bash
+   PYTHONPATH=. python3 crash_pad/examples/export_ansys_snippets.py
+   ```
+   - **단품 패드**: Workbench **Connection → Spring** 하위에 `workbench_user300_single.inp` 붙여넣기 + Analysis Settings에서 **Large Deflection (`NLGEOM,ON`)** 활성화.
+   - **방법 ① 3축 6패드**: 수평 4개 스프링을 Element Named Selection `CM_PAD_XY`, 수직 2개 스프링을 `CM_PAD_Z`로 묶고 `workbench_user300_method1_6pad.inp` 삽입.
+   - **DLL 빌드 없이 준정적 간이 해석만 할 때**: `workbench_combin39_nodll.inp` (내장 `COMBIN39` 근사) 그대로 붙여넣기.
+
+---
+
+## 7. 실무 설계 체크리스트 & 트러블슈팅
 
 | 항목 | 실무 가이드 |
 |---|---|

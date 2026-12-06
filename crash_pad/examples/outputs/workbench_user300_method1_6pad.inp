@@ -1,0 +1,51 @@
+! ===========================================================================
+! Method 1: 3D Orthogonal 6-Pad Expansion Assembly (USER300 UPF)
+!   - Horizontal 4 pads (+X, -X, +Y, -Y): Element Named Selection 'CM_PAD_XY'
+!   - Vertical   2 pads (+Z, -Z):         Element Named Selection 'CM_PAD_Z'
+! Dynamically allocates non-colliding ET/REAL IDs above Workbench max ET.
+! Enable Large Deflection (NLGEOM,ON) in Analysis Settings for 3D joint swing.
+! ===========================================================================
+USRELEM, 2, 3, LINE, 14, 8, 8, 0, 1, 0, 0
+USRDOF, DEFINE, UX, UY, UZ
+*GET, _etmax, ETYP, 0, NUM, MAX
+_etxy = _etmax + 1
+_etz  = _etmax + 2
+! ===========================================================================
+! ANSYS USER300 UPF Command Snippet — Expansion-Type Tube Crash Pad
+! Material: S235 / Q235 Mild Steel | Unit System: mm-tonne-s-N-MPa
+! Quasi-static F_ss = 15.35 kN | Stroke = 350.0 mm | SF_yield = 3.35 | SF_euler = 3.30
+! Requires: Built USER300 DLL in ANS_USER_PATH (or ANS_USER_PATH_261) + NLGEOM,ON
+! ===========================================================================
+ET, _etxy, USER300
+KEYOPT, _etxy, 1, 0    ! 0=Compression-only (Method 1), 1=Bidirectional
+KEYOPT, _etxy, 2, 0    ! 0=Tresca, 1=von Mises
+! R(1..6)   : D_i0, t_0, D_m, alpha_deg, L_stroke, L_tube
+! R(7..12)  : mu, E_mod, sigma_y, K_hard, n_hard, cs_D
+! R(13..14) : cs_q, n_par
+R,     _etxy, 45, 1.5, 50.5, 24, 350, 400
+RMORE, 0.12, 205000, 235, 320, 0.28, 40.4
+RMORE, 5, 1
+CMSEL, S, CM_PAD_XY    ! Must be an Element Named Selection of 2-node springs
+EMODIF, ALL, TYPE, _etxy
+EMODIF, ALL, REAL, _etxy
+ALLSEL, ALL
+
+! ===========================================================================
+! ANSYS USER300 UPF Command Snippet — Expansion-Type Tube Crash Pad
+! Material: S235 / Q235 Mild Steel | Unit System: mm-tonne-s-N-MPa
+! Quasi-static F_ss = 21.69 kN | Stroke = 400.0 mm | SF_yield = 3.05 | SF_euler = 2.99
+! Requires: Built USER300 DLL in ANS_USER_PATH (or ANS_USER_PATH_261) + NLGEOM,ON
+! ===========================================================================
+ET, _etz, USER300
+KEYOPT, _etz, 1, 0    ! 0=Compression-only (Method 1), 1=Bidirectional
+KEYOPT, _etz, 2, 0    ! 0=Tresca, 1=von Mises
+! R(1..6)   : D_i0, t_0, D_m, alpha_deg, L_stroke, L_tube
+! R(7..12)  : mu, E_mod, sigma_y, K_hard, n_hard, cs_D
+! R(13..14) : cs_q, n_par
+R,     _etz, 48, 1.8, 54.5, 24, 400, 450
+RMORE, 0.12, 205000, 235, 320, 0.28, 40.4
+RMORE, 5, 1
+CMSEL, S, CM_PAD_Z    ! Must be an Element Named Selection of 2-node springs
+EMODIF, ALL, TYPE, _etz
+EMODIF, ALL, REAL, _etz
+ALLSEL, ALL

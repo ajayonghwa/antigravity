@@ -1,0 +1,17 @@
+! ===========================================================================
+! ANSYS USER300 UPF Command Snippet — Expansion-Type Tube Crash Pad
+! Material: S235 / Q235 Mild Steel | Unit System: mm-tonne-s-N-MPa
+! Quasi-static F_ss = 21.69 kN | Stroke = 400.0 mm | SF_yield = 3.05 | SF_euler = 2.99
+! Requires: Built USER300 DLL in ANS_USER_PATH (or ANS_USER_PATH_261) + NLGEOM,ON
+! ===========================================================================
+USRELEM, 2, 3, LINE, 14, 8, 8, 0, 1, 0, 0
+USRDOF, DEFINE, UX, UY, UZ
+ET, _sid, USER300
+KEYOPT, _sid, 1, 0    ! 0=Compression-only (Method 1), 1=Bidirectional
+KEYOPT, _sid, 2, 0    ! 0=Tresca, 1=von Mises
+! R(1..6)   : D_i0, t_0, D_m, alpha_deg, L_stroke, L_tube
+! R(7..12)  : mu, E_mod, sigma_y, K_hard, n_hard, cs_D
+! R(13..14) : cs_q, n_par
+R,     _sid, 48, 1.8, 54.5, 24, 400, 450
+RMORE, 0.12, 205000, 235, 320, 0.28, 40.4
+RMORE, 5, 1

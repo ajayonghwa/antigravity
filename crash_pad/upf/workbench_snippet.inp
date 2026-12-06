@@ -1,0 +1,24 @@
+! ===========================================================================
+! ANSYS Workbench Command Snippet Template — USER300 Expansion Crash Pad
+! Unit System: mm-tonne-s-N-MPa
+!
+! How to use in ANSYS Workbench Mechanical:
+!   Option A: Insert directly under Connection > Spring (Workbench defines
+!             `_sid` automatically for the 2-node spring). Enable Large
+!             Deflection (NLGEOM,ON) in Analysis Settings for 3D joint swing.
+!   Option B: Use `generate_method1_6pad_apdl_macro(...)` in Python to swap
+!             all 6 Method-1 pads via Named Selections (CM_PAD_XY, CM_PAD_Z).
+! ===========================================================================
+USRELEM, 2, 3, LINE, 14, 8, 8, 0, 1, 0, 0
+USRDOF, DEFINE, UX, UY, UZ
+ET, _sid, USER300
+KEYOPT, _sid, 1, 0           ! 0 = Compression-only (Method 1), 1 = Bidirectional
+KEYOPT, _sid, 2, 0           ! 0 = Tresca, 1 = von Mises
+
+! --- Example Real Constants (S235 Mild Steel optimized for 1000kg / 10g 50ms) ---
+! R(1..6)   : D_i0, t_0, D_m, alpha_deg, L_stroke, L_tube
+! R(7..12)  : mu, E_mod, sigma_y, K_hard, n_hard, cs_D
+! R(13..14) : cs_q, n_par
+R,     _sid, 45.0,  1.50,  50.76, 25.0,  450.0, 500.0
+RMORE,       0.12,  205000, 235.0, 320.0, 0.28,  40.4
+RMORE,       5.0,   1.0

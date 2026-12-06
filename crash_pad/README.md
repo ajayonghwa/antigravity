@@ -42,7 +42,7 @@ $$F_{\text{ss}} = F_{\text{hoop}} + F_{\text{fric}} + F_{\text{bend}}$$
 
 ## 3. 디렉터리 구성
 
-```
+```text
 crash_pad/
 ├── core/
 │   ├── materials.py          # 재료 물성(가공경화 + Cowper-Symonds) 및 프리셋
@@ -52,14 +52,23 @@ crash_pad/
 │   └── optimizer.py          # 목표 조건 기반 자동 치수 최적화기
 ├── viz/
 │   └── plotting.py           # 실축적 2D 단면도 + 특성/동역학 대시보드 (Matplotlib)
+├── upf/
+│   ├── userelem.F            # ANSYS USER300 고정형식(<=72열) 3D 확관 패드 Fortran UPF
+│   ├── upf_config.py         # RealConst(1..14) / saveVars(1..8) / RsltVar(1..8) 규격
+│   ├── element_twin.py       # USER300 1:1 Python 디지털 트윈 (접선강성/NR 검증용)
+│   ├── apdl_export.py        # Workbench USER300 & 무빌드 COMBIN39 Snippet 자동 생성기
+│   └── build_upf_win_v261.bat # 오프라인 Windows 11 (ANSYS 2026 R1) UPF DLL 빌드 스크립트
 ├── web_app/
-│   └── crash_pad_offline.html # 인터넷/Python 불필요 100% 오프라인 단일 HTML 시뮬레이터
+│   ├── crash_pad_offline.html    # 1축 오프라인 단일 HTML 스튜디오
+│   └── crash_pad_3d_offline.html # 3축 6패드 오프라인 단일 HTML 스튜디오
 ├── tests/
 │   ├── test_expansion_physics.py  # SymPy ODE 검증, 극한식, 병렬 스케일링 테스트
 │   ├── test_dynamics_and_opt.py   # 10g 50ms 펄스, 외부충돌, 바닥치기, 최적화 테스트
 │   └── test_visualization.py      # 헤드리스 도면·플롯 렌더링 검증
 └── examples/
-    └── run_demo_10g_pulse.py      # 1000kg + 10g 50ms 펄스 자동 최적화 데모
+    ├── run_demo_10g_pulse.py      # 1000kg + 10g 50ms 펄스 자동 최적화 데모
+    ├── run_demo_3d_method1.py     # 방법 ① 3축 6패드 동시 충격 데모
+    └── export_ansys_snippets.py   # Workbench USER300 / COMBIN39 Snippet 생성기
 ```
 
 ---
@@ -86,9 +95,11 @@ crash_pad/
   - 선택 1개: `sympy` (단위 테스트의 기호 미분방정식 검증 실행 시에만 필요)
 
 ```bash
-# 1) 전체 단위 테스트 (SymPy ODE 검증 + 다중파형 + 사용자 재질 + 공간 추천기)
+# 1) 전체 단위 테스트 (30개: SymPy ODE, 1D/3D 동역학·최적화, ANSYS UPF 접선·NR·Fortran 감사)
 MPLCONFIGDIR=/tmp/mpl PYTHONPATH=. python3 -m unittest discover -s crash_pad/tests -v
 
 # 2) 1000 kg / 10g 50ms 지반 펄스 최적화 데모 + PNG 대시보드 생성
 MPLCONFIGDIR=/tmp/mpl PYTHONPATH=. python3 crash_pad/examples/run_demo_10g_pulse.py
+# 3) ANSYS Workbench Command Snippet 생성 (USER300 UPF & COMBIN39)
+PYTHONPATH=. python3 crash_pad/examples/export_ansys_snippets.py
 ```
