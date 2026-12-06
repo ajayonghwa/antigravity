@@ -401,6 +401,8 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
 
     # 4. Elements: Springs, Dampers, Friction, Applied Loads, Gears, Lead Screws, Loop Closures
     is_conservative = True
+    has_external_forcing = False
+    P_nc_expr: sp.Expr = sp.Integer(0)
     hol_cons: List[sp.Expr] = []
     vel_cons: List[sp.Expr] = []
 
@@ -424,6 +426,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
             params[c_sym] = float(elem["damping"])
             P, uvec = coord_point_dir[cname]
             loads.append((P, -c_sym * ui * uvec))
+            P_nc_expr += (-c_sym * ui) * ui
             is_conservative = False
 
         elif etype == "torsional_spring":
@@ -443,6 +446,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
             params[ct_sym] = float(elem["damping"])
             F, axis = coord_frame_axis[cname]
             loads.append((F, -ct_sym * ui * axis))
+            P_nc_expr += (-ct_sym * ui) * ui
             is_conservative = False
 
         elif etype == "coulomb_friction":
@@ -460,6 +464,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                 loads.append((F, -f_mag * axis))
             else:
                 raise ValueError(f"coulomb_friction coord '{cname}' not linked to slider or shaft")
+            P_nc_expr += (-f_mag) * ui
             is_conservative = False
 
         elif etype == "applied_force":
@@ -467,14 +472,18 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
             f_expr = _parse_time_expr(elem["value"], t)
             P, uvec = coord_point_dir[cname]
             loads.append((P, f_expr * uvec))
+            P_nc_expr += f_expr * u_map[cname]
             is_conservative = False
+            has_external_forcing = True
 
         elif etype == "applied_torque":
             cname = str(elem["coord"])
             tau_expr = _parse_time_expr(elem["value"], t)
             F, axis = coord_frame_axis[cname]
             loads.append((F, tau_expr * axis))
+            P_nc_expr += tau_expr * u_map[cname]
             is_conservative = False
+            has_external_forcing = True
 
         elif etype == "rigid_gear_pair":
             c1 = str(elem["coord_1"])
@@ -532,6 +541,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                 cm_s = sp.Symbol(f"cm_g{idx}", positive=True)
                 params[cm_s] = cm_val
                 F_mesh = F_mesh + cm_s * delta_dot
+                P_nc_expr += -cm_s * delta_dot**2
                 is_conservative = False
 
             F1, ax1 = coord_frame_axis[c1]
@@ -612,6 +622,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                 )
                 loads.append((F_rot, T_thread_fric * ax_rot))
                 observables[f"T_screw_fric_{idx}"] = T_thread_fric
+                P_nc_expr += T_thread_fric * u_r
                 is_conservative = False
 
         elif etype == "ball_screw":
@@ -658,6 +669,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                     c_bs_sym = sp.Symbol(f"c_bs_{idx}", positive=True)
                     params[c_bs_sym] = c_eq_val
                     F_ax_expr = F_ax_expr + c_bs_sym * delta_dot
+                    P_nc_expr += -c_bs_sym * delta_dot**2
                     is_conservative = False
 
                 # Elastic coupling between screw and nut
@@ -669,9 +681,12 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                     drag_factor = (1.0 / eta_val) - 1.0
                     T_eff_loss = -drag_factor * pitch_ratio * sp.sqrt(F_ax_expr**2 + 1e-12) * sp.tanh(u_r / w_eps)
                     loads.append((F_rot, T_eff_loss * ax_rot))
+                    P_nc_expr += T_eff_loss * u_r
                     is_conservative = False
                 if preload_tau > 0.0:
-                    loads.append((F_rot, -preload_tau * sp.tanh(u_r / w_eps) * ax_rot))
+                    T_pre = -preload_tau * sp.tanh(u_r / w_eps)
+                    loads.append((F_rot, T_pre * ax_rot))
+                    P_nc_expr += T_pre * u_r
                     is_conservative = False
 
                 observables[f"F_ballscrew_axial_{idx}"] = F_ax_expr
@@ -694,7 +709,9 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                 else:
                     vel_cons.append(u_t - pitch_ratio * u_r)
                 if preload_tau > 0.0:
-                    loads.append((F_rot, -preload_tau * sp.tanh(u_r / w_eps) * ax_rot))
+                    T_pre_r = -preload_tau * sp.tanh(u_r / w_eps)
+                    loads.append((F_rot, T_pre_r * ax_rot))
+                    P_nc_expr += T_pre_r * u_r
                     is_conservative = False
                 extra_notes.append(
                     f"Ball screw #{idx} (rigid): lead={lead_val*1e3:.2f} mm, eta={eta_val*100:.1f}%"
@@ -746,6 +763,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                 c_sym = sp.Symbol(f"c_helical_{idx}", positive=True)
                 params[c_sym] = c_damp
                 loads.append((P, -c_sym * ui * uvec))
+                P_nc_expr += -c_sym * ui**2
                 is_conservative = False
 
             # Wahl peak shear stress [Pa]: tau_max = K_w * 8 * |F| * D / (pi * d^3)
@@ -811,6 +829,7 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
                 c_sym = sp.Symbol(f"c_leaf_{idx}", positive=True)
                 params[c_sym] = c_damp
                 loads.append((P, -c_sym * ui * uvec))
+                P_nc_expr += -c_sym * ui**2
                 is_conservative = False
 
             sigma_expr = stress_coeff * sp.Abs(F_lf)
@@ -887,6 +906,8 @@ def compile_dsl_to_model(spec: Dict[str, Any]) -> DynamicsModel:
         kinetic_energy=T_expr,
         potential_energy=V_expr,
         is_conservative=is_conservative,
+        has_external_forcing=has_external_forcing,
+        nonconservative_power=P_nc_expr if not is_conservative else None,
         holonomic_constraints=hol_cons,
         nonholonomic_constraints=[eq.subs(aux_zero) for eq in vel_cons],
         auxiliary_symbols=aux_syms,

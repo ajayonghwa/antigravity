@@ -37,10 +37,12 @@ class DynamicsModel:
     params: Dict[sp.Symbol, float] = field(default_factory=dict)
     y0: Dict[Any, float] = field(default_factory=dict)
 
-    # Energies for verification and diagnostics
+    # Energies & non-conservative power for verification and diagnostics
     kinetic_energy: Optional[sp.Expr] = None
     potential_energy: Optional[sp.Expr] = None
     is_conservative: bool = True
+    has_external_forcing: bool = False
+    nonconservative_power: Optional[sp.Expr] = None
 
     # Explicit constraint expressions (= 0) for residual verification & Baumgarte stabilization
     holonomic_constraints: List[sp.Expr] = field(default_factory=list)

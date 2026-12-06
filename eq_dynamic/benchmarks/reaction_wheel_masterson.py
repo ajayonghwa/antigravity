@@ -232,6 +232,7 @@ def build_symbolic_rwa(
         kinetic_energy=T_quad,
         potential_energy=V,
         is_conservative=(not damped and not excited),
+        has_external_forcing=excited,
         reactions={
             "Fx_base": Fx_base,
             "Fy_base": Fy_base,

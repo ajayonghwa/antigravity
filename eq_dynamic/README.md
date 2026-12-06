@@ -15,7 +15,7 @@
   - `model.py`: 공용 모델 규격 (`DynamicsModel`)
   - `dsl_compiler.py`: JSON 부품 명세서 → 결정론적 SymPy `KanesMethod` 자동 컴파일러 (기어, 볼스크류/리드스크류, 헬리컬/판스프링, 폐루프 링크, 마찰, 외력/토크)
   - `simulator.py`: ODE 적분(`DOP853`/`Radau`), 구속 초기조건 자동 투영, Baumgarte 안정화, 가속도·반력 추출, 구속 다양체 위 선형화 고유진동수 해석
-  - `verifier.py`: 자동 물리 검증기 (질량행렬 대칭/양정치성·조건수, $T \ge 0$, 에너지 보존 $dE/dt=0$, 홀로노믹/비홀로노믹 구속 잔차, 반력 유한성)
+  - `verifier.py`: 11단계 자동 물리 검증기 (질량행렬 대칭/양정치성·조건수, $T \ge 0$, 에너지 보존/수동성 $dE/dt \le 0$/일-에너지 정리 $\Delta E = \int P_{\text{nc}} dt$, 초기 복원 방향, Kane vs. Lagrange 독립 교차검증, 구속 잔차, 100배 허용오차 적분 교차검증, 정지/빈 축 경고, 5초 검수용 물리 요약 카드)
   - `reporter.py`: LaTeX 수식·검증 스코어보드·그래프(`*.png`)·FEM 입력용 CSV(`reactions_and_motion.csv`) 자동 생성
 - `benchmarks/` — 교재·해석해·Newton-Euler로 교차검증된 기준 문제 6종
   - `rolling_disc.py`: 3D 굴러가는 동전 (비홀로노믹 구름 구속, 바닥 반력 $F_t, F_l, N_c$, 임계속도 $\sqrt{g/(3r)}$)
@@ -24,6 +24,7 @@
   - `slider_crank_dsl.py`: JSON DSL 기반 폐루프 크랭크-슬라이더 (피스톤 변위 해석해 검증 + 6채널 핀 반력)
   - `springs_and_ballscrew.py`: 헬리컬 스프링($k=Gd^4/8D^3N_a$, Rayleigh $m_s/3$, Wahl 응력), 판스프링 3종(`cantilever`, `simply_supported`, `guided`), 탄성 볼스크류 축방향 고유진동수
   - `reaction_wheel_masterson.py`: Masterson (1999, MIT) 5자유도 자이로 연성 Reaction Wheel 외란 모델 (전/후진 선회 분기, Campbell 선도, Empirical vs Analytical 공진 증폭, Waterfall 스펙트로그램, 베이스 반력/모멘트 FFT & FEM CSV)
+  - `verify_fault_detection.py`: 불량 수식 적발 테스트 스위트 (음의 댐퍼, 중력 누락, 스프링 부호 반전, 일-에너지 불일치, 정지 모델 자동 적발 검증)
 - `runner.py` — 로컬 LLM(PolyStrata / Ollama) 연동 실행기 (대화형 REPL 및 1회성 CLI, 자동 자가수정 루프)
 - `Start_EqDynamic_PolyStrata.bat` — 오프라인 Windows PC용 원클릭 실행 배치파일 (`http://127.0.0.1:8080/v1` 자동 연결)
 
