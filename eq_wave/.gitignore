@@ -1,0 +1,5 @@
+# Generated simulation reports, plots, and CSVs
+outputs/
+__pycache__/
+*.pyc
+.DS_Store
