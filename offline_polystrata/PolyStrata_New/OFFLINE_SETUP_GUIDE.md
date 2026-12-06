@@ -17,6 +17,7 @@
 3. **잘못된 CLI 플래그를 `strata-*.json`에 넣지 마세요.**
    - `strata-poly.exe`에서 KV 캐시 양자화 플래그는 `--kv int8`이 **아니라** `--kv q8_0` (또는 `--kv fp8`)입니다.
    - `--family inkling`, `--family qwen4`는 `setup.py`용 플래그이며 `strata-poly.exe`의 `"args"`에 넣으면 오류가 납니다(엔진이 GGUF 헤더에서 아키텍처를 자동 판별합니다).
+   - `strata-poly.exe`는 런타임 `--lora`와 `logit_bias`를 **지원하지 않습니다.** (단, Qwen4의 한자 혼입 방지용 **`LPFchan Multilingual-Fix LoRA v2.0`**은 이미 `00001-of-00002.gguf`의 `output.weight`에 직접 병합되어 있으므로 별도 `--lora` 옵션이 필요 없습니다.)
    - Qwen4에서 64K~256K 초장문 컨텍스트가 필요할 때는 `--kv q8_0`을 빼고 `--basinkv`를 넣습니다.
 4. **1차 반입 시 `models\qwen4\`가 없는 것은 정상입니다.**
    - 사용자는 Inkling(16.4 GiB)을 먼저 반입해 검증한 뒤 Qwen4(33.8 GiB)를 나중에 추가할 예정입니다.
@@ -44,9 +45,10 @@ C:\PolyStrata_New\
 │   ├── inkling\                           # [1차 반입 - 16.4 GiB]
 │   │   ├── Inkling-2-Mini-UD-Q4_K_XL.gguf
 │   │   └── expert-profile-inkling-mini.txt
-│   └── qwen4\                             # [2차 반입 - 33.8 GiB, 2개 파일 모두 필수]
-│       ├── Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf  (본체 + 내장 MTP, 23.02 GiB)
-│       └── Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf  (PLE 테이블, 10.73 GiB)
+│   └── qwen4\                             # [2차 반입 - 34.2 GiB, 2개 GGUF 모두 필수]
+│       ├── Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf  (본체 + 내장 MTP + 한자방지 LoRA v2.0 병합, 23.02 GiB)
+│       ├── Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf  (PLE 테이블, 10.73 GiB)
+│       └── backup_output_weight\                          (원본 output.weight 398 MiB 백업 + 1초 복원 .bat)
 ├── tokenizer_inkling\                     # GGUF 직접 추출 완료 (vocab 200,058 + chat_template.jinja)
 ├── tokenizer_qwen4\                       # GGUF 직접 추출 완료 (vocab 248,320 + chat_template.jinja)
 ├── Start_Inkling.bat                      # Inkling 원클릭 실행 (포트 8080, --offline)
@@ -122,15 +124,17 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8080/v1/chat/completions" `
 
 ---
 
-## 3. [2단계] Inkling 확인 후 Qwen4-35B-A3B 추가하기 (33.8 GiB)
+## 3. [2단계] Inkling 확인 후 Qwen4-35B-A3B 추가하기 (34.2 GiB)
 
-1. `models\qwen4\` 안의 **2개 파일 모두**를 `C:\PolyStrata_New\models\qwen4\`로 복사합니다:
-   - `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (23.02 GiB — 본체 + 내장 MTP)
+1. `models\qwen4\` 안의 **2개 GGUF 파일 모두**를 `C:\PolyStrata_New\models\qwen4\`로 복사합니다(백업 복원이 필요하면 `backup_output_weight\` 폴더도 함께 복사):
+   - `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` (23.02 GiB — 본체 + 내장 MTP + **LPFchan Multilingual-Fix LoRA v2.0 한자 혼입 방지 병합 완료**)
    - `Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf` (10.73 GiB — PLE n-gram 테이블, **없으면 실행 불가**)
 2. 실행 중인 Inkling(또는 Gemma 4) 서버 창을 닫아 포트 8080을 비웁니다.
 3. `C:\PolyStrata_New\Start_Qwen4.bat` 을 **더블클릭**합니다.
    - `tokenizer_qwen4\`와 `strata-qwen4.json`은 이미 준비되어 있으므로 별도 설정 없이 바로 실행됩니다.
    - 최초 로딩은 34 GiB 매핑 때문에 1~2분 정도 걸릴 수 있습니다.
+4. *(참고 — 원본 가중치 복원 방법)*
+   - 한자 혼입 방지 LoRA 병합 전의 순정 Unsloth 가중치로 되돌리고 싶다면 `Start_Qwen4.bat` 창을 닫은 뒤 `C:\PolyStrata_New\models\qwen4\backup_output_weight\Restore_Qwen4_Original_Weight.bat` 을 실행하면 1초 만에 100% 비트 단위로 원복됩니다.
 
 ---
 

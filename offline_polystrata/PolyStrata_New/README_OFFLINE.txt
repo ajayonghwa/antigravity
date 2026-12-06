@@ -55,7 +55,7 @@
 - app\terminal\engine-poly\strata-poly.exe   : PolyStrata v0.2.20-poly.10 Win x64 (CUDA 13)
 - app\terminal\strata-qwen4.json             : Qwen4 설정 (--max-context 32768, --kv q8_0, MTP 내장)
 - app\terminal\strata-inkling.json           : Inkling 설정 (--max-context 32768, --kv q8_0, 고정밀)
-- models\qwen4\                              : Qwen4-35B-A3B-UD-Q4_K_XL (2-shard, SHA-256 검증 완료)
+- models\qwen4\                              : Qwen4-35B-A3B-UD-Q4_K_XL (2-shard, 한자혼입 방지 LoRA v2.0 output.weight 병합 + 원본 백업/1초 복원 .bat 포함)
 - models\inkling\                            : Inkling-2-Mini-UD-Q4_K_XL (SHA-256 검증 완료) + expert-profile
 - tokenizer_qwen4\                           : GGUF 직접 추출 완료 (vocab 248,320 + chat_template.jinja)
 - tokenizer_inkling\                         : GGUF 직접 추출 완료 (vocab 200,058 + chat_template.jinja)
