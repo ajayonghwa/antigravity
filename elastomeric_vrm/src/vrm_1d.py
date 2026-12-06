@@ -1,17 +1,11 @@
-"""Closed-form 1D Vaiana-Rosati Models (Symmetric S-hardening & Asymmetric Tension/Compression).
+"""Closed-form 1D Vaiana-Rosati Models (Symmetric S-hardening & Asymmetric/Leaf Tension-Compression).
 
 References:
-    - Vaiana, N., Sessa, S., Marmo, F., & Rosati, L. (2018). A class of uniaxial
-      phenomenological models for simulating hysteretic phenomena in rate-independent
-      mechanical systems and materials. Nonlinear Dynamics, 93(3), 1647-1669.
-    - Vaiana, N., Sessa, S., & Rosati, L. (2021). A generalized class of uniaxial
-      rate-independent models for simulating asymmetric mechanical hysteresis phenomena.
-      Mechanical Systems and Signal Processing, 146, 106984.
-    - Vaiana, N., & Rosati, L. (2023). Classification and unified phenomenological
-      modeling of complex uniaxial rate-independent hysteretic responses.
-      Mechanical Systems and Signal Processing, 182, 109539.
+    - Vaiana, N., Sessa, S., Marmo, F., & Rosati, L. (2018). Nonlinear Dynamics, 93(3), 1647-1669.
+    - Vaiana, N., Sessa, S., & Rosati, L. (2021). Mechanical Systems and Signal Processing, 146, 106984.
+    - Vaiana, N., & Rosati, L. (2023). Mechanical Systems and Signal Processing, 182, 109539.
 
-Exact Closed-Form Evolution (Semigroup / Step-Size Invariant):
+Exact Closed-Form Evolution (Semigroup / Step-Size Invariant, Signed Gap):
     Given converged state (u_prev, f_prev) and trial displacement u (du = u - u_prev):
       - Loading   (du > 0):
             f(u)  = c+(u) - [c+(u_prev) - f_prev] * exp(-alpha_p * du)
@@ -22,6 +16,12 @@ Exact Closed-Form Evolution (Semigroup / Step-Size Invariant):
       - Stationary (du == 0):
             f(u)  = f_prev
             kt(u) = 0.5 * (kt_load_limit + kt_unload_limit)  (positive SPD tangent)
+
+Leaf-Shaped Vertical Extension (backward-compatible when eta_t = eta_c = 0):
+    h(u) = h_base(u) + eta_t * phi_+(u) + eta_c * phi_+(-u)
+    where phi_+(x) = x - (1 - exp(-gamma_p * x)) / gamma_p for x > 0 (0 for x <= 0)
+    is a C^1 smooth non-negative ramp enabling narrow residual width near u = 0
+    combined with wider leaf-shaped hysteresis at larger tension/compression strains.
 """
 
 from __future__ import annotations
@@ -33,7 +33,7 @@ import numpy as np
 
 from elastomeric_vrm.config import (
     EXP_ARG_CAP,
-    MIN_TANGENT_STIFFNESS,
+    MIN_TANGENT_REL,
     VerticalAsymmetricParams,
 )
 
@@ -56,12 +56,20 @@ def _softplus(x: float) -> float:
     return math.log1p(math.exp(x))
 
 
-def _safe_sinh_hardening(u: float, beta1: float, beta2: float) -> Tuple[float, float]:
-    """C1-smooth symmetric exponential hardening 2*beta1*sinh(beta2*u) with overflow guard.
+def _smooth_pos_ramp(x: float, gamma_p: float) -> Tuple[float, float]:
+    """C^1 smooth non-negative ramp approximating max(x, 0).
 
-    Returns (f_hard, df_hard_du).
-    For |beta2 * u| > EXP_ARG_CAP, extends linearly with continuous value and slope.
+    phi(0) = 0, dphi(0) = 0, phi(x) >= 0 and dphi(x) in [0, 1) for all x in R.
     """
+    if x <= 0.0:
+        return 0.0, 0.0
+    gx = min(gamma_p * x, 700.0)
+    em = math.exp(-gx)
+    return x - (1.0 - em) / gamma_p, 1.0 - em
+
+
+def _safe_sinh_hardening(u: float, beta1: float, beta2: float) -> Tuple[float, float]:
+    """C1-smooth symmetric exponential hardening 2*beta1*sinh(beta2*u) with overflow guard."""
     if beta1 == 0.0 or beta2 == 0.0:
         return 0.0, 0.0
 
@@ -74,7 +82,6 @@ def _safe_sinh_hardening(u: float, beta1: float, beta2: float) -> Tuple[float, f
         df = beta1 * beta2 * (ep + em)
         return f, df
 
-    # Smooth C1 linear tangent extension beyond |x| = EXP_ARG_CAP
     sgn = 1.0 if x > 0.0 else -1.0
     ec = math.exp(EXP_ARG_CAP)
     emc = 1.0 / ec
@@ -87,10 +94,7 @@ def _safe_sinh_hardening(u: float, beta1: float, beta2: float) -> Tuple[float, f
 def _safe_onesided_exp_hardening(
     u_pos: float, beta1: float, beta2: float
 ) -> Tuple[float, float]:
-    """C1-smooth one-sided hardening beta1 * (exp(beta2*u_pos) - 1 - beta2*u_pos) for u_pos >= 0.
-
-    Returns (val, dval/du_pos). Both vanish smoothly at u_pos = 0.
-    """
+    """C1-smooth one-sided hardening beta1 * (exp(beta2*u_pos) - 1 - beta2*u_pos) for u_pos >= 0."""
     if u_pos <= 0.0 or beta1 == 0.0 or beta2 == 0.0:
         return 0.0, 0.0
 
@@ -120,11 +124,7 @@ def symmetric_vrm_bounds(
     beta1: float = 0.0,
     beta2: float = 0.0,
 ) -> Tuple[float, float, float, float]:
-    """Evaluate upper/lower bounding curves c+(u), c-(u) and their derivatives.
-
-    c+(u) = k_b * u + beta1 * (exp(beta2*u) - exp(-beta2*u)) + f_0
-    c-(u) = k_b * u + beta1 * (exp(beta2*u) - exp(-beta2*u)) - f_0
-    """
+    """Evaluate upper/lower bounding curves c+(u), c-(u) and their derivatives."""
     f_h, df_h = _safe_sinh_hardening(u, beta1, beta2)
     f_mid = k_b * u + f_h
     df_mid = k_b + df_h
@@ -141,24 +141,21 @@ def symmetric_vrm_step(
     beta1: float = 0.0,
     beta2: float = 0.0,
 ) -> Tuple[float, float]:
-    """Exact closed-form trial update for a single symmetric 1D VRM spring.
-
-    Returns:
-        (f_trial, kt_trial)
-    """
+    """Exact closed-form trial update for a single symmetric 1D VRM spring (signed gap)."""
     du = u_trial - u_prev
     cp_tr, cm_tr, dcp_tr, dcm_tr = symmetric_vrm_bounds(u_trial, k_b, f_0, beta1, beta2)
+    min_kt = MIN_TANGENT_REL * max(k_b, 1.0)
 
     if du > 0.0:
         cp_pr, _, _, _ = symmetric_vrm_bounds(u_prev, k_b, f_0, beta1, beta2)
         decay = math.exp(-min(alpha * du, 700.0))
-        gap = max(cp_pr - f_prev, 0.0)
+        gap = cp_pr - f_prev
         f_tr = cp_tr - gap * decay
         kt_tr = dcp_tr + alpha * (cp_tr - f_tr)
     elif du < 0.0:
         _, cm_pr, _, _ = symmetric_vrm_bounds(u_prev, k_b, f_0, beta1, beta2)
         decay = math.exp(-min(alpha * (-du), 700.0))
-        gap = max(f_prev - cm_pr, 0.0)
+        gap = f_prev - cm_pr
         f_tr = cm_tr + gap * decay
         kt_tr = dcm_tr + alpha * (f_tr - cm_tr)
     else:
@@ -167,7 +164,7 @@ def symmetric_vrm_step(
         kt_m = dcm_tr + alpha * max(f_prev - cm_tr, 0.0)
         kt_tr = 0.5 * (kt_p + kt_m)
 
-    return f_tr, max(kt_tr, MIN_TANGENT_STIFFNESS)
+    return f_tr, max(kt_tr, min_kt)
 
 
 def symmetric_vrm_history(
@@ -198,51 +195,61 @@ def symmetric_vrm_history(
 
 
 # =============================================================================
-# 2. Asymmetric 1D VRM (for vertical Z axis: distinct tension & compression)
+# 2. Asymmetric / Leaf-Shaped 1D VRM (for vertical Z axis)
 # =============================================================================
 
 
 def asymmetric_vrm_bounds(
     u: float, params: VerticalAsymmetricParams
 ) -> Tuple[float, float, float, float]:
-    """Evaluate asymmetric upper/lower bounding curves c+(u), c-(u) and exact derivatives.
+    """Evaluate asymmetric/leaf upper & lower bounding curves c+(u), c-(u) and exact derivatives.
 
     Skeleton curve (exact f_mid(0) = 0, C^1 smooth everywhere):
         f_mid(u) = kv_bc * u
                    + ((kv_bt - kv_bc) / gamma_s) * [softplus(gamma_s*(u - u_s)) - softplus(-gamma_s*u_s)]
                    + f_hard_t(max(u, 0)) - f_hard_c(max(-u, 0))
 
-    Asymmetric positive loop half-width:
-        h(u) = fv_0c + (fv_0t - fv_0c) * sigmoid(gamma_s * (u - u_s))
-
-    Bounding curves:
-        c+(u) = f_mid(u) + h(u)
-        c-(u) = f_mid(u) - h(u)
+    Half-width (reduces to constant h_base when eta_t = eta_c = 0):
+        h(u) = h_base(u) + eta_t * phi_+(u) + eta_c * phi_+(-u)
     """
     z = params.gamma_s * (u - params.u_s)
     z0 = -params.gamma_s * params.u_s
     sig = _sigmoid(z)
 
-    # Smooth bilinear transition between kv_bc (u << u_s) and kv_bt (u >> u_s)
     f_lin = params.kv_bc * u + (
         (params.kv_bt - params.kv_bc) / params.gamma_s
     ) * (_softplus(z) - _softplus(z0))
     df_lin = params.kv_bc + (params.kv_bt - params.kv_bc) * sig
 
-    # Independent tension (u > 0) and compression (u < 0) nonlinear hardening
     if u >= 0.0:
         f_hard, df_hard = _safe_onesided_exp_hardening(u, params.beta1_vt, params.beta2_vt)
     else:
         f_hc, df_hc = _safe_onesided_exp_hardening(-u, params.beta1_vc, params.beta2_vc)
         f_hard = -f_hc
-        df_hard = df_hc  # d(-f_hc(-u))/du = +f_hc'(-u) >= 0
+        df_hard = df_hc
 
     f_mid = f_lin + f_hard
     df_mid = df_lin + df_hard
 
-    # Asymmetric loop half-width smoothly transitioning from fv_0c (comp) to fv_0t (tens)
-    h = params.fv_0c + (params.fv_0t - params.fv_0c) * sig
-    dh = (params.fv_0t - params.fv_0c) * params.gamma_s * sig * (1.0 - sig)
+    h_base = params.fv_0c + (params.fv_0t - params.fv_0c) * sig
+    dh_base = (params.fv_0t - params.fv_0c) * params.gamma_s * sig * (1.0 - sig)
+
+    if params.eta_t > 0.0 or params.eta_c > 0.0:
+        gamma_p = max(params.gamma_s, 0.5)
+        if u >= 0.0:
+            phi_t, dphi_t = _smooth_pos_ramp(u, gamma_p)
+            h_leaf = params.eta_t * phi_t
+            dh_leaf = params.eta_t * dphi_t
+        else:
+            phi_c, dphi_c = _smooth_pos_ramp(-u, gamma_p)
+            h_leaf = params.eta_c * phi_c
+            dh_leaf = -params.eta_c * dphi_c
+    else:
+        h_leaf = 0.0
+        dh_leaf = 0.0
+
+    h = h_base + h_leaf
+    dh = dh_base + dh_leaf
 
     cp = f_mid + h
     cm = f_mid - h
@@ -257,24 +264,21 @@ def asymmetric_vrm_step(
     f_prev: float,
     params: VerticalAsymmetricParams,
 ) -> Tuple[float, float]:
-    """Exact closed-form trial update for the vertical asymmetric 1D VRM.
-
-    Returns:
-        (f_trial, kt_trial)
-    """
+    """Exact closed-form trial update for vertical asymmetric/leaf 1D VRM (signed gap)."""
     du = u_trial - u_prev
     cp_tr, cm_tr, dcp_tr, dcm_tr = asymmetric_vrm_bounds(u_trial, params)
+    min_kt = MIN_TANGENT_REL * max(params.kv_bt, params.kv_bc, 1.0)
 
     if du > 0.0:
         cp_pr, _, _, _ = asymmetric_vrm_bounds(u_prev, params)
         decay = math.exp(-min(params.alpha_vp * du, 700.0))
-        gap = max(cp_pr - f_prev, 0.0)
+        gap = cp_pr - f_prev
         f_tr = cp_tr - gap * decay
         kt_tr = dcp_tr + params.alpha_vp * (cp_tr - f_tr)
     elif du < 0.0:
         _, cm_pr, _, _ = asymmetric_vrm_bounds(u_prev, params)
         decay = math.exp(-min(params.alpha_vm * (-du), 700.0))
-        gap = max(f_prev - cm_pr, 0.0)
+        gap = f_prev - cm_pr
         f_tr = cm_tr + gap * decay
         kt_tr = dcm_tr + params.alpha_vm * (f_tr - cm_tr)
     else:
@@ -283,21 +287,21 @@ def asymmetric_vrm_step(
         kt_m = dcm_tr + params.alpha_vm * max(f_prev - cm_tr, 0.0)
         kt_tr = 0.5 * (kt_p + kt_m)
 
-    return f_tr, max(kt_tr, MIN_TANGENT_STIFFNESS)
+    return f_tr, max(kt_tr, min_kt)
 
 
 def asymmetric_vrm_history(
     u_hist: np.ndarray,
     params: VerticalAsymmetricParams,
-    u0: float = 0.0,
+    u0: float | None = None,
     f0_init: float = 0.0,
 ) -> Tuple[np.ndarray, np.ndarray]:
-    """Evaluate a displacement history on the vertical asymmetric 1D VRM."""
+    """Evaluate a displacement history on the vertical asymmetric/leaf 1D VRM."""
     u_arr = np.asarray(u_hist, dtype=np.float64)
     n = u_arr.shape[0]
     f_out = np.empty(n, dtype=np.float64)
     kt_out = np.empty(n, dtype=np.float64)
-    u_p = float(u0)
+    u_p = float(u_arr[0]) if u0 is None else float(u0)
     f_p = float(f0_init)
     for i in range(n):
         u_t = float(u_arr[i])

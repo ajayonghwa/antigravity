@@ -6,7 +6,12 @@ import re
 import unittest
 from pathlib import Path
 
-from elastomeric_vrm.config import N_REAL_CONST, N_RSLT_VAR, N_SAVE_VARS
+from elastomeric_vrm.config import (
+    N_REAL_CONST,
+    N_REAL_CONST_LEGACY,
+    N_RSLT_VAR,
+    N_SAVE_VARS,
+)
 
 UPF_FILE = Path(__file__).resolve().parent.parent / "upf" / "userelem.F"
 
@@ -54,10 +59,11 @@ class TestFortranUPFAudit(unittest.TestCase):
             self.assertIn(required, args)
 
     def test_realconst_and_savevars_parity(self) -> None:
-        """Verify all 18 RealConst indices and saveVars bounds match config.py."""
+        """Verify all 20 RealConst indices, legacy 18 compat, and saveVars bounds match config.py."""
         for idx in range(1, N_REAL_CONST + 1):
             self.assertIn(f"RealConst({idx})", self.text, f"Missing RealConst({idx})")
-        self.assertIn(f"nReal .lt. {N_REAL_CONST}", self.text)
+        self.assertIn(f"nReal .lt. {N_REAL_CONST_LEGACY}", self.text)
+        self.assertIn(f"nReal .ge. {N_REAL_CONST}", self.text)
         self.assertIn(f"nSaveVars .lt. {N_SAVE_VARS}", self.text)
         self.assertIn(f"nRsltVar .ge. {N_RSLT_VAR}", self.text)
         self.assertIn("if (keyHisUpd .eq. 1) then", self.text)

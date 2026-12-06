@@ -24,30 +24,33 @@ c           Vaiana, Sessa & Rosati (2021) / Vaiana & Rosati (2023) A-VRM
 c           (Distinct tension/compression stiffness, hardening & loops)
 c
 c     APDL Setup:
-c       ET, matid, USER300
-c       KEYOPT, matid, 1, 0     ! 0=Global X/Y shear+Z vert, 1=Elem axis
-c       USRELEM, 2, 3, LINE, 18, 36, 10, 0, 1, 0, 0
+c       USRELEM, 2, 3, LINE, 20, 36, 10, 0, 1, 0, 0
 c       USRDOF, DEFINE, UX, UY, UZ
+c       ET, _sid, USER300
+c       KEYOPT, _sid, 1, 0      ! 0=Global X/Y shear+Z vert, 1=Elem axis
 c
-c     RealConst(1..18) layout (strict 1:1 match with Python config.py):
+c     RealConst(1..20) layout (1:1 match with Python config.py;
+c     legacy nReal=18 also supported with eta_t=eta_c=0.0d0):
 c       (1)  n_springs  : Number of radial shear springs (4..16, def 12)
 c       (2)  kh_b       : Horiz. macroscopic post-yield stiffness
 c       (3)  fh_0       : Horiz. macroscopic hysteretic force half-width
 c       (4)  alpha_h    : Horiz. exponential transition parameter
-c       (5)  beta1_h    : Horiz. S-hardening force amplitude (>= 0)
-c       (6)  beta2_h    : Horiz. S-hardening exponential rate (>= 0)
+c       (5)  beta1_h    : Horiz. isotropic radial S-hardening amp (>= 0)
+c       (6)  beta2_h    : Horiz. isotropic radial S-hardening rate (>=0)
 c       (7)  kv_bt      : Vert. tension asymptotic stiffness (u_z > 0)
 c       (8)  kv_bc      : Vert. compression asymptotic stiffness (u_z<0)
 c       (9)  gamma_s    : Vert. tension/comp transition sharpness (> 0)
 c       (10) u_s        : Vert. tension/comp transition center offset
-c       (11) fv_0t      : Vert. tension hysteretic half-width (> 0)
-c       (12) fv_0c      : Vert. compression hysteretic half-width (> 0)
+c       (11) fv_0t      : Vert. tension base hysteretic half-width (> 0)
+c       (12) fv_0c      : Vert. comp base hysteretic half-width (> 0)
 c       (13) alpha_vp   : Vert. loading (du_z > 0) transition rate (> 0)
 c       (14) alpha_vm   : Vert. unloading (du_z < 0) transition rate(>0)
 c       (15) beta1_vt   : Vert. tension hardening amplitude (>= 0)
 c       (16) beta2_vt   : Vert. tension hardening rate (>= 0)
 c       (17) beta1_vc   : Vert. compression hardening amplitude (>= 0)
 c       (18) beta2_vc   : Vert. compression hardening rate (>= 0)
+c       (19) eta_t      : Vert. tension leaf-loop slope (0<=eta_t<kv_bt)
+c       (20) eta_c      : Vert. comp leaf-loop slope (0<=eta_c<kv_bc)
 c
 c     saveVars(1..36) layout:
 c       (1..32) : (u_prev_m, f_prev_m) for radial springs m = 1..16
@@ -96,7 +99,7 @@ c
       double precision :: kb_s, f0_s, alpha_s, minKt
       double precision :: kv_bt, kv_bc, gamma_s, u_s, fv_0t, fv_0c
       double precision :: alpha_vp, alpha_vm
-      double precision :: b1_vt, b2_vt, b1_vc, b2_vc
+      double precision :: b1_vt, b2_vt, b1_vc, b2_vc, eta_t, eta_c
       double precision :: Tmat(3, 3), dvec(3), dlen, refv(3), dotp
       double precision :: ex(3), ey(3), ez(3)
       double precision :: uRelG(3), uLoc(3), ux, uy, uz
@@ -165,12 +168,19 @@ c
       b2_vt    = RealConst(16)
       b1_vc    = RealConst(17)
       b2_vc    = RealConst(18)
+      eta_t    = ZERO
+      eta_c    = ZERO
+      if (nReal .ge. 20) then
+         eta_t = RealConst(19)
+         eta_c = RealConst(20)
+      endif
 c
       if (kh_b .le. ZERO .or. fh_0 .le. ZERO .or. alpha_h .le. ZERO
      &    .or. kv_bt .le. ZERO .or. kv_bc .le. ZERO
      &    .or. gamma_s .le. ZERO .or. fv_0t .le. ZERO
      &    .or. fv_0c .le. ZERO .or. alpha_vp .le. ZERO
-     &    .or. alpha_vm .le. ZERO) then
+     &    .or. alpha_vm .le. ZERO .or. eta_t .lt. ZERO
+     &    .or. eta_c .lt. ZERO) then
          keyEleErr = 1
          return
       endif
@@ -294,13 +304,13 @@ c
          endif
       endif
 c
-c     --- 2. Vertical 1D Asymmetric VRM ---
+c     --- 2. Vertical 1D Asymmetric / Leaf VRM ---
       uzPrev = saveVars(33)
       fzPrev = saveVars(34)
       call vrm_asym_step(uz, uzPrev, fzPrev,
      &                   kv_bt, kv_bc, gamma_s, u_s, fv_0t, fv_0c,
      &                   alpha_vp, alpha_vm, b1_vt, b2_vt, b1_vc, b2_vc,
-     &                   minKt, fz, kzz)
+     &                   eta_t, eta_c, minKt, fz, kzz)
       dwork = dwork + HALF * (fzPrev + fz) * (uz - uzPrev)
       totWork = saveVars(35) + dwork
 c
@@ -519,13 +529,13 @@ c
       if (du .gt. 0.0d0) then
          call vrm_sym_bounds(uPr, kb, f0, b1, b2, cpPr, cmPr, dmy)
          decay = dexp(-dmin1(alpha * du, 700.0d0))
-         gap   = dmax1(cpPr - fPr, 0.0d0)
+         gap   = cpPr - fPr
          fTr   = cpTr - gap * decay
          ktTr  = dcpTr + alpha * (cpTr - fTr)
       elseif (du .lt. 0.0d0) then
          call vrm_sym_bounds(uPr, kb, f0, b1, b2, cpPr, cmPr, dmy)
          decay = dexp(-dmin1(alpha * (-du), 700.0d0))
-         gap   = dmax1(fPr - cmPr, 0.0d0)
+         gap   = fPr - cmPr
          fTr   = cmTr + gap * decay
          ktTr  = dcpTr + alpha * (fTr - cmTr)
       else
@@ -539,20 +549,40 @@ c
       end
 c
 c=======================================================================
-c     Helper 5: Asymmetric 1D VRM closed-form step (Vertical Z axis)
+c     Helper 5: C1 non-negative ramp & Asymmetric / Leaf 1D VRM (Z axis)
 c=======================================================================
+      subroutine vrm_pos_ramp(x, gamma_p, phi, dphi)
+      implicit none
+      double precision, intent(in)  :: x, gamma_p
+      double precision, intent(out) :: phi, dphi
+      double precision :: gx, em
+      if (x .le. 0.0d0) then
+         phi  = 0.0d0
+         dphi = 0.0d0
+      else
+         gx   = dmin1(gamma_p * x, 700.0d0)
+         em   = dexp(-gx)
+         phi  = x - (1.0d0 - em) / gamma_p
+         dphi = 1.0d0 - em
+      endif
+      return
+      end
+c
       subroutine vrm_asym_bounds(u, kv_bt, kv_bc, gamma_s, u_s,
      &                           fv_0t, fv_0c, b1_vt, b2_vt,
-     &                           b1_vc, b2_vc, cp, cm, dcp, dcm)
+     &                           b1_vc, b2_vc, eta_t, eta_c,
+     &                           cp, cm, dcp, dcm)
       implicit none
       double precision, intent(in)  :: u, kv_bt, kv_bc, gamma_s, u_s
       double precision, intent(in)  :: fv_0t, fv_0c, b1_vt, b2_vt
-      double precision, intent(in)  :: b1_vc, b2_vc
+      double precision, intent(in)  :: b1_vc, b2_vc, eta_t, eta_c
       double precision, intent(out) :: cp, cm, dcp, dcm
       double precision :: z, z0, sig, spZ, spZ0, fLin, dfLin
-      double precision :: fH, dfH, fHc, dfHc, fMid, dfMid, h, dh
+      double precision :: fH, dfH, fHc, dfHc, fMid, dfMid
+      double precision :: hBase, dhBase, hLeaf, dhLeaf, h, dh
+      double precision :: gamma_p, phi, dphi
       double precision, external :: vrm_sigmoid, vrm_softplus
-      external vrm_onesided_hard
+      external vrm_onesided_hard, vrm_pos_ramp
 c
       z    = gamma_s * (u - u_s)
       z0   = -gamma_s * u_s
@@ -574,8 +604,27 @@ c
       fMid  = fLin + fH
       dfMid = dfLin + dfH
 c
-      h   = fv_0c + (fv_0t - fv_0c) * sig
-      dh  = (fv_0t - fv_0c) * gamma_s * sig * (1.0d0 - sig)
+      hBase  = fv_0c + (fv_0t - fv_0c) * sig
+      dhBase = (fv_0t - fv_0c) * gamma_s * sig * (1.0d0 - sig)
+c
+      if (eta_t .gt. 0.0d0 .or. eta_c .gt. 0.0d0) then
+         gamma_p = dmax1(gamma_s, 0.5d0)
+         if (u .ge. 0.0d0) then
+            call vrm_pos_ramp(u, gamma_p, phi, dphi)
+            hLeaf  = eta_t * phi
+            dhLeaf = eta_t * dphi
+         else
+            call vrm_pos_ramp(-u, gamma_p, phi, dphi)
+            hLeaf  =  eta_c * phi
+            dhLeaf = -eta_c * dphi
+         endif
+      else
+         hLeaf  = 0.0d0
+         dhLeaf = 0.0d0
+      endif
+c
+      h   = hBase + hLeaf
+      dh  = dhBase + dhLeaf
       cp  = fMid + h
       cm  = fMid - h
       dcp = dfMid + dh
@@ -585,13 +634,14 @@ c
 c
       subroutine vrm_asym_step(uTr, uPr, fPr, kv_bt, kv_bc, gamma_s,
      &                         u_s, fv_0t, fv_0c, alpha_vp, alpha_vm,
-     &                         b1_vt, b2_vt, b1_vc, b2_vc, minKt,
-     &                         fTr, ktTr)
+     &                         b1_vt, b2_vt, b1_vc, b2_vc,
+     &                         eta_t, eta_c, minKt, fTr, ktTr)
       implicit none
       double precision, intent(in)  :: uTr, uPr, fPr
       double precision, intent(in)  :: kv_bt, kv_bc, gamma_s, u_s
       double precision, intent(in)  :: fv_0t, fv_0c, alpha_vp, alpha_vm
-      double precision, intent(in)  :: b1_vt, b2_vt, b1_vc, b2_vc, minKt
+      double precision, intent(in)  :: b1_vt, b2_vt, b1_vc, b2_vc
+      double precision, intent(in)  :: eta_t, eta_c, minKt
       double precision, intent(out) :: fTr, ktTr
       double precision :: du, cpTr, cmTr, dcpTr, dcmTr
       double precision :: cpPr, cmPr, dmy1, dmy2, decay, gap, ktP, ktM
@@ -600,22 +650,22 @@ c
       du = uTr - uPr
       call vrm_asym_bounds(uTr, kv_bt, kv_bc, gamma_s, u_s,
      &                     fv_0t, fv_0c, b1_vt, b2_vt, b1_vc, b2_vc,
-     &                     cpTr, cmTr, dcpTr, dcmTr)
+     &                     eta_t, eta_c, cpTr, cmTr, dcpTr, dcmTr)
 c
       if (du .gt. 0.0d0) then
          call vrm_asym_bounds(uPr, kv_bt, kv_bc, gamma_s, u_s,
      &                        fv_0t, fv_0c, b1_vt, b2_vt, b1_vc, b2_vc,
-     &                        cpPr, cmPr, dmy1, dmy2)
+     &                        eta_t, eta_c, cpPr, cmPr, dmy1, dmy2)
          decay = dexp(-dmin1(alpha_vp * du, 700.0d0))
-         gap   = dmax1(cpPr - fPr, 0.0d0)
+         gap   = cpPr - fPr
          fTr   = cpTr - gap * decay
          ktTr  = dcpTr + alpha_vp * (cpTr - fTr)
       elseif (du .lt. 0.0d0) then
          call vrm_asym_bounds(uPr, kv_bt, kv_bc, gamma_s, u_s,
      &                        fv_0t, fv_0c, b1_vt, b2_vt, b1_vc, b2_vc,
-     &                        cpPr, cmPr, dmy1, dmy2)
+     &                        eta_t, eta_c, cpPr, cmPr, dmy1, dmy2)
          decay = dexp(-dmin1(alpha_vm * (-du), 700.0d0))
-         gap   = dmax1(fPr - cmPr, 0.0d0)
+         gap   = fPr - cmPr
          fTr   = cmTr + gap * decay
          ktTr  = dcmTr + alpha_vm * (fTr - cmTr)
       else

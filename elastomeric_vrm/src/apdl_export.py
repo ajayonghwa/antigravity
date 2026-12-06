@@ -24,7 +24,7 @@ from elastomeric_vrm.config import (
 
 
 def format_apdl_real_constants(params: Isolator3DParams, real_id: str = "_sid") -> str:
-    """Format the 18 Real Constants as APDL R / RMORE commands (6 values per line)."""
+    """Format the 20 Real Constants as APDL R / RMORE commands (6 values per line)."""
     rc = params.to_real_constants()
     lines = [
         f"! --- VRM-MSEM 3D Isolator Real Constants ({N_REAL_CONST} values, units: {params.unit_system}) ---",
@@ -41,6 +41,7 @@ def format_apdl_real_constants(params: Isolator3DParams, real_id: str = "_sid") 
     lines.append(
         f"RMORE, {rc[12]:.8g}, {rc[13]:.8g}, {rc[14]:.8g}, {rc[15]:.8g}, {rc[16]:.8g}, {rc[17]:.8g}"
     )
+    lines.append(f"RMORE, {rc[18]:.8g}, {rc[19]:.8g}")
     return "\n".join(lines)
 
 

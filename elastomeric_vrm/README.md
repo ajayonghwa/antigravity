@@ -10,9 +10,9 @@
    - 수평면에 $N$개(기본 12개)의 1D 대칭 Vaiana–Rosati 전단 스프링을 방사형 각도 $\theta_m = \frac{(m-1)\pi}{N}$로 배치.
    - S자 대변형 경화($\beta_{1h}, \beta_{2h}$)는 방사 변위 $r=\sqrt{u_x^2+u_y^2}$에 직접 작용시켜 대변형 구간에서도 **완전 등방성(0% 방향 편차)**과 정확한 대칭 $2\times 2$ 일관 접선강성을 확보.
    - ODE 수치적분 없이 해석적(Closed-form) 반력 및 접선강성 계산.
-2. **수직 1축 인장/압축 (Z): Asymmetric VRM (Vaiana, Sessa & Rosati, 2021 / Vaiana & Rosati, 2023)**
-   - 인장($u_z > 0$)과 압축($u_z < 0$)의 점근 강성($k_{bt}, k_{bc}$), 이력 루프 폭($f_{0t}, f_{0c}$), 로딩/언로딩 전이율($\alpha^+, \alpha^-$), 대변형 경화($\beta_{1t}, \beta_{2t}, \beta_{1c}, \beta_{2c}$)를 독립 제어.
-   - 경계곡선 $c^+(u) > c^-(u)$가 항시 보장되며, 단조 구간에서 스텝 크기에 무관한 **정확한 Semigroup 불변성** 보유.
+2. **수직 1축 인장/압축 (Z): Asymmetric / Leaf-Shaped VRM (Vaiana, Sessa & Rosati, 2021 / Vaiana & Rosati, 2023)**
+   - 인장($u_z > 0$)과 압축($u_z < 0$)의 점근 강성($k_{bt}, k_{bc}$), 원점 잔류 루프 반폭($f_{0t}, f_{0c}$), **나뭇잎형 변위 비례 루프 성장 기울기($\eta_t, \eta_c$, 기본 `0`으로 기존 상수폭과 100% 하위 호환)**, 로딩/언로딩 전이율($\alpha^+, \alpha^-$), 대변형 경화를 독립 제어.
+   - **통합 수직 CSV(1파일)** 및 **Case-1 분리 시험(인장 단독 CSV + 압축 단독 CSV, 비영점 시작 $F_0 \neq 0$ 그대로 `stabilized` 모드)** 동시 지원.
 3. **단위계 (기본):** `mm-tonne-s-N-MPa` (강성: `N/mm`, 힘: `N`, 변위: `mm`).
 
 ## 디렉터리 구성

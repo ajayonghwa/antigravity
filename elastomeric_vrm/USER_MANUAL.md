@@ -57,10 +57,10 @@ $$h(u) = f_{v,0c} + (f_{v,0t} - f_{v,0c})\,\sigma(\gamma_s(u - u_s)), \qquad c^\
 
 ---
 
-## 2. 18개 파라미터(`RealConst`) 및 단위계 규격
+## 2. 20개 파라미터(`RealConst`) 및 단위계 규격
 
 **표준 단위계:** `mm-tonne-s-N-MPa` (변위 `mm`, 힘 `N`, 강성 `N/mm`, 시간 `s`).  
-*(다른 일관 단위계 예: `m-kg-s-N-Pa`를 쓰셔도 무방하지만, 피팅 입력 CSV와 ANSYS 모델 단위계가 반드시 일치해야 합니다.)*
+*(하위 호환: 기존 18개 `R/RMORE` 스니펫을 그대로 넘겨도 Fortran `userelem.F`가 `R(19)=eta_t=0`, `R(20)=eta_c=0`으로 자동 처리합니다.)*
 
 | APDL `R` 번호 | 변수명 | 물리적 의미 | 단위 (`mm-N`) | 조건 |
 | :---: | :--- | :--- | :---: | :---: |
@@ -68,20 +68,22 @@ $$h(u) = f_{v,0c} + (f_{v,0t} - f_{v,0c})\,\sigma(\gamma_s(u - u_s)), \qquad c^\
 | `R(2)` | `kh_b` | 수평 전단 항복 후 점근 강성 | `N/mm` | `> 0` |
 | `R(3)` | `fh_0` | 수평 전단 히스테리시스 반폭(특성강도) | `N` | `> 0` |
 | `R(4)` | `alpha_h` | 수평 전단 로딩/언로딩 곡률 전이율 | `1/mm` | `> 0` |
-| `R(5)` | `beta1_h` | 수평 대변형 S-경화 하중 진폭 (없으면 `0`) | `N` | `>= 0` |
-| `R(6)` | `beta2_h` | 수평 대변형 S-경화 지수율 (없으면 `0`) | `1/mm` | `>= 0` |
+| `R(5)` | `beta1_h` | 수평 등방성 방사 대변형 S-경화 하중 진폭 (없으면 `0`) | `N` | `>= 0` |
+| `R(6)` | `beta2_h` | 수평 등방성 방사 대변형 S-경화 지수율 (없으면 `0`) | `1/mm` | `>= 0` |
 | `R(7)` | `kv_bt` | 수직 **인장**($u_z > 0$) 점근 강성 | `N/mm` | `> 0` |
 | `R(8)` | `kv_bc` | 수직 **압축**($u_z < 0$) 점근 강성 | `N/mm` | `> 0` |
 | `R(9)` | `gamma_s` | 인장↔압축 강성 전환 날카로움 | `1/mm` | `> 0` |
 | `R(10)` | `u_s` | 인장↔압축 전환 중심 변위 오프셋 | `mm` | 임의 |
-| `R(11)` | `fv_0t` | 수직 **인장** 구간 루프 반폭 | `N` | `> 0` |
-| `R(12)` | `fv_0c` | 수직 **압축** 구간 루프 반폭 | `N` | `> 0` |
+| `R(11)` | `fv_0t` | 수직 **인장** 원점 부근 기본 잔류 루프 반폭 | `N` | `> 0` |
+| `R(12)` | `fv_0c` | 수직 **압축** 원점 부근 기본 잔류 루프 반폭 | `N` | `> 0` |
 | `R(13)` | `alpha_vp` | 수직 로딩($\Delta u_z > 0$) 전이율 | `1/mm` | `> 0` |
 | `R(14)` | `alpha_vm` | 수직 언로딩($\Delta u_z < 0$) 전이율 | `1/mm` | `> 0` |
 | `R(15)` | `beta1_vt` | 수직 인장 대변형 경화 진폭 (없으면 `0`) | `N` | `>= 0` |
 | `R(16)` | `beta2_vt` | 수직 인장 대변형 경화율 (없으면 `0`) | `1/mm` | `>= 0` |
 | `R(17)` | `beta1_vc` | 수직 압축 대변형 경화 진폭 (없으면 `0`) | `N` | `>= 0` |
 | `R(18)` | `beta2_vc` | 수직 압축 대변형 경화율 (없으면 `0`) | `1/mm` | `>= 0` |
+| `R(19)` | `eta_t` | 수직 **인장 나뭇잎형 루프 성장 기울기** (기존 상수폭은 `0`) | `N/mm` | `0 <= eta_t < kv_bt` |
+| `R(20)` | `eta_c` | 수직 **압축 나뭇잎형 루프 성장 기울기** (기존 상수폭은 `0`) | `N/mm` | `0 <= eta_c < kv_bc` |
 
 ---
 
@@ -176,13 +178,14 @@ save_workbench_snippet(
 2. 해당 Spring 오브젝트 우클릭 → **Insert → Commands (APDL)**.
 3. `apdl_export.py`가 생성한 스니펫(`_sid` 사용, `/PREP7`·`/SOLU` 없음)을 그대로 붙여넣기:
    ```apdl
-   USRELEM, 2, 3, LINE, 18, 36, 10, 0, 1, 0, 0
+   USRELEM, 2, 3, LINE, 20, 36, 10, 0, 1, 0, 0
    USRDOF, DEFINE, UX, UY, UZ
    ET, _sid, USER300
    KEYOPT, _sid, 1, 0
    R,     _sid, 12,   850,   18000, 0.12, 1200, 0.025
    RMORE,       4000, 35000, 1.2,   0.3,  2500, 12000
    RMORE,       0.45, 0.65,  300,   0.15, 4500, 0.22
+   RMORE,       450,  4200
    ```
 
 ### 방법 B: 면진요소가 수십 개일 때 Named Selection으로 일괄 치환
@@ -249,7 +252,22 @@ python elastomeric_vrm/run_llm_assistant.py \
 #### (B) 오프라인 Windows 11 — PolyStrata / llama.cpp (`http://127.0.0.1:8080/v1`, Gemma 4 26B 등)
 배치 파일 한 줄로 실행할 수 있습니다 (`run_llm_assistant_win.bat` 내부 `BACKEND`/`MODEL`만 환경에 맞게 1회 확인):
 ```bat
+REM 1) 수직 통합 1파일 모드 (기존)
 elastomeric_vrm\run_llm_assistant_win.bat data\shear.csv data\axial.csv "CM_ISOLATORS 일괄 치환용 커맨드로 뽑아줘"
+
+REM 2) Case-1 분리 시험 3파일 모드 (인장 단독 + 압축 단독 + 비영점 시작 자동 처리 + 나뭇잎형 VRM)
+elastomeric_vrm\run_llm_assistant_win.bat --split data\shear.csv data\tension.csv data\compression.csv "나뭇잎형 VRM 안정 사이클로 피팅해줘"
+```
+
+#### (C) macOS — 분리 시험 3파일 모드 `gemma4:e4b` 실행 예시
+```bash
+python elastomeric_vrm/run_llm_assistant.py \
+  --horizontal elastomeric_vrm/examples/sample_data/sample_shear_kN.csv \
+  --vertical-tension elastomeric_vrm/examples/sample_data/sample_tens_kN.csv \
+  --vertical-compression elastomeric_vrm/examples/sample_data/sample_comp_kN.csv \
+  --backend ollama --model gemma4:e4b \
+  --prompt "분리된 인장/압축/전단 시험 CSV 3개를 나뭇잎형 VRM 안정 사이클로 피팅해줘" \
+  --out elastomeric_vrm/examples/llm_output_split
 ```
 
 ### 7.3 자동 생성되는 출력 파일 (`--out` 폴더)

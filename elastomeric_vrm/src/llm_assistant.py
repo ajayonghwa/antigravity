@@ -55,8 +55,10 @@ from elastomeric_vrm.src.apdl_export import (
 from elastomeric_vrm.src.fitter import (
     HorizontalFitResult,
     VerticalFitResult,
+    VerticalSplitFitResult,
     fit_horizontal_msem,
     fit_vertical_asymmetric_vrm,
+    fit_vertical_split_vrm,
     load_biaxial_csv,
     load_uniaxial_csv,
 )
@@ -341,6 +343,8 @@ class AxisCSVPlan:
     include_hardening: bool = True
     n_springs: int = DEFAULT_N_SPRINGS
     flip_sign: bool = False
+    allow_leaf: bool = True
+    loss_mode: str = "all"  # "all" | "stabilized"
 
     def disp_scale(self) -> float:
         key = self.disp_unit.strip().lower()
@@ -369,6 +373,9 @@ class FittingWorkflowPlan:
     horizontal: AxisCSVPlan
     vertical: AxisCSVPlan
     ansys: AnsysExportPlan
+    vertical_split: bool = False
+    vertical_tension: Optional[AxisCSVPlan] = None
+    vertical_compression: Optional[AxisCSVPlan] = None
     notes: str = ""
 
 
@@ -377,7 +384,7 @@ class AssistantRunResult:
     plan: FittingWorkflowPlan
     params: Isolator3DParams
     horizontal_fit: HorizontalFitResult
-    vertical_fit: VerticalFitResult
+    vertical_fit: VerticalFitResult | VerticalSplitFitResult
     workbench_snippet: str
     mapdl_snippet: str
     summary_ko: str
@@ -387,6 +394,11 @@ class AssistantRunResult:
 _PLANNER_SYSTEM_PROMPT = """You are an offline ANSYS FEA elastomeric isolator data-parsing planner.
 Given CSV previews (headers, sample rows, column min/max) and a user request, output STRICTLY a single JSON object (no markdown, no extra text).
 Do NOT write APDL commands or estimate model parameters — Python handles fitting and APDL rendering deterministically.
+
+Two vertical input modes exist:
+  A) Combined vertical CSV (`vertical_csv_preview` present): populate "vertical".
+  B) Split Case-1 CSVs (`vertical_tension_csv_preview` AND `vertical_compression_csv_preview` present):
+     populate BOTH "vertical_tension" AND "vertical_compression" (and set "allow_leaf": true, "loss_mode": "stabilized" unless user requests otherwise).
 
 Required JSON schema:
 {
@@ -408,7 +420,31 @@ Required JSON schema:
     "disp_unit": "mm",
     "force_unit": "N",
     "include_hardening": true,
-    "flip_sign": false
+    "flip_sign": false,
+    "allow_leaf": false,
+    "loss_mode": "all"
+  },
+  "vertical_tension": {
+    "has_header": true,
+    "u_col": 0,
+    "f_col": 1,
+    "disp_unit": "mm",
+    "force_unit": "N",
+    "include_hardening": true,
+    "flip_sign": false,
+    "allow_leaf": true,
+    "loss_mode": "stabilized"
+  },
+  "vertical_compression": {
+    "has_header": true,
+    "u_col": 0,
+    "f_col": 1,
+    "disp_unit": "mm",
+    "force_unit": "N",
+    "include_hardening": true,
+    "flip_sign": false,
+    "allow_leaf": true,
+    "loss_mode": "stabilized"
   },
   "ansys": {
     "workbench_mode": "spring",
@@ -417,27 +453,31 @@ Required JSON schema:
     "et_id": 1,
     "real_id": 1
   },
-  "notes": "Brief Korean explanation of detected columns, units, and ANSYS mode."
+  "notes": "Brief Korean explanation of detected columns, units, leaf/loss mode, and ANSYS mode."
 }
 
 Rules:
 - Allowed disp_unit: "mm", "cm", "m", "in".
 - Allowed force_unit: "N", "kN", "MN", "kgf", "tf", "lbf", "kip".
 - Carefully inspect column names (e.g. skip a time column if present!).
-- For vertical data, tension must be positive (+u, +F) and compression negative (-u, -F). Set "flip_sign": true ONLY if the CSV uses compression-positive convention.
-- workbench_mode: "spring" (default, uses _sid), "line_body" (uses matid), or "named_selection" (requires non-null target_cm_name string, e.g. "CM_ISOLATORS").
+- For vertical data, tension must be positive (+u, +F) and compression negative (-u, -F).
+  In split mode, if compression CSV stores positive numbers (compression-positive convention), set "flip_sign": true on "vertical_compression" ONLY!
+- loss_mode: "stabilized" (recommended for split re-tests with non-zero relaxed initial force) or "all".
+- workbench_mode: "spring" (default, uses _sid), "line_body" (uses matid), or "named_selection" (requires non-null target_cm_name string).
 - keyopt1: 0 (global X/Y shear + Z vertical, default) or 1 (element-aligned Z).
 - n_springs: integer between 4 and 16 (default 12).
 """
 
 
-def _coerce_plan(raw: dict[str, Any], h_preview: dict[str, Any], v_preview: dict[str, Any]) -> FittingWorkflowPlan:
-    """Validate and sanitize LLM JSON plan with safe deterministic fallbacks."""
-    h_raw = raw.get("horizontal", {}) if isinstance(raw.get("horizontal"), dict) else {}
-    v_raw = raw.get("vertical", {}) if isinstance(raw.get("vertical"), dict) else {}
-    a_raw = raw.get("ansys", {}) if isinstance(raw.get("ansys"), dict) else {}
+def _coerce_axis_plan(
+    raw: dict[str, Any],
+    preview: dict[str, Any],
+    default_leaf: bool = False,
+    default_loss_mode: str = "all",
+) -> AxisCSVPlan:
+    n_cols = int(preview["num_cols"])
 
-    def _safe_col(val: Any, n_cols: int, default: int) -> int:
+    def _safe_col(val: Any, default: int) -> int:
         try:
             idx = int(val)
             return idx if 0 <= idx < n_cols else min(default, n_cols - 1)
@@ -448,42 +488,63 @@ def _coerce_plan(raw: dict[str, Any], h_preview: dict[str, Any], v_preview: dict
         s = str(val or default).strip()
         return s if s.lower() in table else default
 
-    h_ncols = int(h_preview["num_cols"])
-    v_ncols = int(v_preview["num_cols"])
-
-    biax_cols_raw = h_raw.get("biaxial_cols", [0, 1, 2, 3])
-    if isinstance(biax_cols_raw, list) and len(biax_cols_raw) == 4 and h_ncols >= 4:
-        biax_cols = tuple(_safe_col(c, h_ncols, i) for i, c in enumerate(biax_cols_raw))
+    biax_cols_raw = raw.get("biaxial_cols", [0, 1, 2, 3])
+    if isinstance(biax_cols_raw, list) and len(biax_cols_raw) == 4 and n_cols >= 4:
+        biax_cols = tuple(_safe_col(c, i) for i, c in enumerate(biax_cols_raw))
     else:
         biax_cols = (0, 1, 2, 3)
 
-    n_spr = DEFAULT_N_SPRINGS
     try:
-        n_spr = max(4, min(MAX_RADIAL_SPRINGS, int(h_raw.get("n_springs", DEFAULT_N_SPRINGS))))
+        n_spr = max(4, min(MAX_RADIAL_SPRINGS, int(raw.get("n_springs", DEFAULT_N_SPRINGS))))
     except (TypeError, ValueError):
         n_spr = DEFAULT_N_SPRINGS
 
-    h_plan = AxisCSVPlan(
-        has_header=bool(h_raw.get("has_header", h_preview["has_header_guess"])),
-        u_col=_safe_col(h_raw.get("u_col", 0), h_ncols, 0),
-        f_col=_safe_col(h_raw.get("f_col", 1), h_ncols, 1),
-        biaxial=bool(h_raw.get("biaxial", False)) and h_ncols >= 4,
+    loss_m = str(raw.get("loss_mode", default_loss_mode)).strip().lower()
+    if loss_m not in ("all", "stabilized"):
+        loss_m = default_loss_mode
+
+    return AxisCSVPlan(
+        has_header=bool(raw.get("has_header", preview["has_header_guess"])),
+        u_col=_safe_col(raw.get("u_col", 0), 0),
+        f_col=_safe_col(raw.get("f_col", 1), 1),
+        biaxial=bool(raw.get("biaxial", False)) and n_cols >= 4,
         biaxial_cols=biax_cols,  # type: ignore[arg-type]
-        disp_unit=_safe_unit(h_raw.get("disp_unit"), DISP_TO_MM, "mm"),
-        force_unit=_safe_unit(h_raw.get("force_unit"), FORCE_TO_N, "N"),
-        include_hardening=bool(h_raw.get("include_hardening", True)),
+        disp_unit=_safe_unit(raw.get("disp_unit"), DISP_TO_MM, "mm"),
+        force_unit=_safe_unit(raw.get("force_unit"), FORCE_TO_N, "N"),
+        include_hardening=bool(raw.get("include_hardening", True)),
         n_springs=n_spr,
+        flip_sign=bool(raw.get("flip_sign", False)),
+        allow_leaf=bool(raw.get("allow_leaf", default_leaf)),
+        loss_mode=loss_m,
     )
 
-    v_plan = AxisCSVPlan(
-        has_header=bool(v_raw.get("has_header", v_preview["has_header_guess"])),
-        u_col=_safe_col(v_raw.get("u_col", 0), v_ncols, 0),
-        f_col=_safe_col(v_raw.get("f_col", 1), v_ncols, 1),
-        disp_unit=_safe_unit(v_raw.get("disp_unit"), DISP_TO_MM, "mm"),
-        force_unit=_safe_unit(v_raw.get("force_unit"), FORCE_TO_N, "N"),
-        include_hardening=bool(v_raw.get("include_hardening", True)),
-        flip_sign=bool(v_raw.get("flip_sign", False)),
-    )
+
+def _coerce_plan(
+    raw: dict[str, Any],
+    h_preview: dict[str, Any],
+    v_preview: Optional[dict[str, Any]] = None,
+    vt_preview: Optional[dict[str, Any]] = None,
+    vc_preview: Optional[dict[str, Any]] = None,
+) -> FittingWorkflowPlan:
+    """Validate and sanitize LLM JSON plan with safe deterministic fallbacks."""
+    h_raw = raw.get("horizontal", {}) if isinstance(raw.get("horizontal"), dict) else {}
+    a_raw = raw.get("ansys", {}) if isinstance(raw.get("ansys"), dict) else {}
+
+    h_plan = _coerce_axis_plan(h_raw, h_preview, default_leaf=False, default_loss_mode="all")
+
+    is_split = vt_preview is not None and vc_preview is not None
+    if is_split:
+        vt_raw = raw.get("vertical_tension", {}) if isinstance(raw.get("vertical_tension"), dict) else {}
+        vc_raw = raw.get("vertical_compression", {}) if isinstance(raw.get("vertical_compression"), dict) else {}
+        vt_plan = _coerce_axis_plan(vt_raw, vt_preview, default_leaf=True, default_loss_mode="stabilized")
+        vc_plan = _coerce_axis_plan(vc_raw, vc_preview, default_leaf=True, default_loss_mode="stabilized")
+        v_plan = vt_plan
+    else:
+        assert v_preview is not None
+        v_raw = raw.get("vertical", {}) if isinstance(raw.get("vertical"), dict) else {}
+        v_plan = _coerce_axis_plan(v_raw, v_preview, default_leaf=False, default_loss_mode="all")
+        vt_plan = None
+        vc_plan = None
 
     wb_mode = str(a_raw.get("workbench_mode", "spring")).strip().lower()
     if wb_mode not in ("spring", "line_body", "named_selection"):
@@ -509,6 +570,9 @@ def _coerce_plan(raw: dict[str, Any], h_preview: dict[str, Any], v_preview: dict
         horizontal=h_plan,
         vertical=v_plan,
         ansys=ansys_plan,
+        vertical_split=is_split,
+        vertical_tension=vt_plan,
+        vertical_compression=vc_plan,
         notes=str(raw.get("notes", "")).strip(),
     )
 
@@ -516,7 +580,9 @@ def _coerce_plan(raw: dict[str, Any], h_preview: dict[str, Any], v_preview: dict
 def run_local_llm_fitting_workflow(
     llm_client: BaseLocalLLMClient,
     horizontal_csv: Path | str,
-    vertical_csv: Path | str,
+    vertical_csv: Optional[Path | str] = None,
+    vertical_tension_csv: Optional[Path | str] = None,
+    vertical_compression_csv: Optional[Path | str] = None,
     user_request: str = "수평/수직 시험데이터를 피팅해서 Workbench Spring과 MAPDL 커맨드를 생성해줘.",
     output_dir: Optional[Path | str] = None,
     maxiter_de: int = 60,
@@ -524,25 +590,43 @@ def run_local_llm_fitting_workflow(
     seed: int = 42,
     skip_summary_llm: bool = False,
 ) -> AssistantRunResult:
-    """Execute the full 3-stage Local-LLM + deterministic VRM-MSEM fitting & APDL pipeline."""
+    """Execute the full 3-stage Local-LLM + deterministic VRM-MSEM fitting & APDL pipeline.
+
+    Supports both:
+      - Combined vertical mode: pass `vertical_csv`
+      - Case-1 split vertical mode: pass `vertical_tension_csv` AND `vertical_compression_csv`
+    """
+    is_split = vertical_tension_csv is not None and vertical_compression_csv is not None
+    if not is_split and vertical_csv is None:
+        raise ValueError(
+            "Provide either `vertical_csv` OR both `vertical_tension_csv` and `vertical_compression_csv`."
+        )
+
     h_path = Path(horizontal_csv)
-    v_path = Path(vertical_csv)
     h_preview = inspect_csv_preview(h_path)
-    v_preview = inspect_csv_preview(v_path)
+
+    planner_payload: dict[str, Any] = {
+        "user_request": user_request,
+        "horizontal_csv_preview": h_preview,
+    }
+    v_preview = vt_preview = vc_preview = None
+    if is_split:
+        vt_path = Path(vertical_tension_csv)  # type: ignore[arg-type]
+        vc_path = Path(vertical_compression_csv)  # type: ignore[arg-type]
+        vt_preview = inspect_csv_preview(vt_path)
+        vc_preview = inspect_csv_preview(vc_path)
+        planner_payload["vertical_tension_csv_preview"] = vt_preview
+        planner_payload["vertical_compression_csv_preview"] = vc_preview
+    else:
+        v_path = Path(vertical_csv)  # type: ignore[arg-type]
+        v_preview = inspect_csv_preview(v_path)
+        planner_payload["vertical_csv_preview"] = v_preview
 
     # --- Stage 1: Constrained JSON planning via Local LLM ---
-    planner_input = json.dumps(
-        {
-            "user_request": user_request,
-            "horizontal_csv_preview": h_preview,
-            "vertical_csv_preview": v_preview,
-        },
-        ensure_ascii=False,
-        indent=2,
-    )
+    planner_input = json.dumps(planner_payload, ensure_ascii=False, indent=2)
     raw_plan_text = llm_client.chat(_PLANNER_SYSTEM_PROMPT, planner_input, json_mode=True)
     raw_plan = extract_json_object(raw_plan_text)
-    plan = _coerce_plan(raw_plan, h_preview, v_preview)
+    plan = _coerce_plan(raw_plan, h_preview, v_preview=v_preview, vt_preview=vt_preview, vc_preview=vc_preview)
 
     # --- Stage 2: Deterministic unit conversion, numerical fitting, and APDL rendering ---
     hp = plan.horizontal
@@ -581,27 +665,65 @@ def run_local_llm_fitting_workflow(
             seed=seed,
         )
 
-    vp = plan.vertical
-    uz, fz = load_uniaxial_csv(
-        v_path, u_col=vp.u_col, f_col=vp.f_col, has_header=vp.has_header
-    )
-    sign = -1.0 if vp.flip_sign else 1.0
-    uz = sign * uz * vp.disp_scale()
-    fz = sign * fz * vp.force_scale()
-    v_fit = fit_vertical_asymmetric_vrm(
-        uz,
-        fz,
-        include_hardening=vp.include_hardening,
-        balance_tension_compression=True,
-        maxiter_de=maxiter_de,
-        popsize_de=popsize_de,
-        seed=seed,
-    )
+    v_fit: VerticalFitResult | VerticalSplitFitResult
+    if is_split:
+        assert plan.vertical_tension is not None and plan.vertical_compression is not None
+        vtp = plan.vertical_tension
+        vcp = plan.vertical_compression
+        ut, ft = load_uniaxial_csv(vt_path, u_col=vtp.u_col, f_col=vtp.f_col, has_header=vtp.has_header)
+        uc, fc = load_uniaxial_csv(vc_path, u_col=vcp.u_col, f_col=vcp.f_col, has_header=vcp.has_header)
+        st = -1.0 if vtp.flip_sign else 1.0
+        sc = -1.0 if vcp.flip_sign else 1.0
+        ut, ft = st * ut * vtp.disp_scale(), st * ft * vtp.force_scale()
+        uc, fc = sc * uc * vcp.disp_scale(), sc * fc * vcp.force_scale()
+        v_fit = fit_vertical_split_vrm(
+            ut,
+            ft,
+            uc,
+            fc,
+            include_hardening=(vtp.include_hardening or vcp.include_hardening),
+            allow_leaf=(vtp.allow_leaf or vcp.allow_leaf),
+            loss_mode=vtp.loss_mode,
+            maxiter_de=maxiter_de,
+            popsize_de=popsize_de,
+            seed=seed,
+        )
+        v_diag_summary: dict[str, Any] = {
+            "mode": "split_case1",
+            "loss_mode": vtp.loss_mode,
+            "allow_leaf": (vtp.allow_leaf or vcp.allow_leaf),
+            "tension": asdict(v_fit.tension_diagnostics),
+            "compression": asdict(v_fit.compression_diagnostics),
+        }
+        v_units_str = (
+            f"tension({vtp.disp_unit}->mm, {vtp.force_unit}->N), "
+            f"compression({vcp.disp_unit}->mm, {vcp.force_unit}->N)"
+        )
+    else:
+        vp = plan.vertical
+        uz, fz = load_uniaxial_csv(
+            v_path, u_col=vp.u_col, f_col=vp.f_col, has_header=vp.has_header
+        )
+        sign = -1.0 if vp.flip_sign else 1.0
+        uz = sign * uz * vp.disp_scale()
+        fz = sign * fz * vp.force_scale()
+        v_fit = fit_vertical_asymmetric_vrm(
+            uz,
+            fz,
+            include_hardening=vp.include_hardening,
+            allow_leaf=vp.allow_leaf,
+            balance_tension_compression=True,
+            loss_mode=vp.loss_mode,
+            maxiter_de=maxiter_de,
+            popsize_de=popsize_de,
+            seed=seed,
+        )
+        v_diag_summary = asdict(v_fit.diagnostics)
+        v_units_str = f"{vp.disp_unit} -> mm, {vp.force_unit} -> N"
 
     params_3d = Isolator3DParams(horizontal=h_fit.params, vertical=v_fit.params)
     params_3d.validate()
 
-    # Deterministic APDL rendering (ONLY the validated numbers & target mode change)
     ap = plan.ansys
     if ap.workbench_mode == "named_selection":
         wb_snippet = generate_workbench_spring_snippet(
@@ -620,7 +742,6 @@ def run_local_llm_fitting_workflow(
         params_3d, et_id=ap.et_id, real_id=ap.real_id, keyopt1=ap.keyopt1
     )
 
-    # Save artifacts if output_dir is specified
     saved_files: dict[str, str] = {}
     if output_dir is not None:
         out_p = Path(output_dir)
@@ -640,6 +761,7 @@ def run_local_llm_fitting_workflow(
             keyopt1=ap.keyopt1,
         )
         report_file = out_p / "fit_report.json"
+        mono_m, band_m = v_fit.params.grid_margins()
         report_payload = {
             "plan": asdict(plan),
             "unit_system": params_3d.unit_system,
@@ -647,8 +769,9 @@ def run_local_llm_fitting_workflow(
             "horizontal_params": asdict(h_fit.params),
             "horizontal_diagnostics": asdict(h_fit.diagnostics),
             "vertical_params": asdict(v_fit.params),
-            "vertical_diagnostics": asdict(v_fit.diagnostics),
-            "vertical_monotonicity_margin": v_fit.params.monotonicity_margin(),
+            "vertical_diagnostics": v_diag_summary,
+            "vertical_monotonicity_margin": mono_m,
+            "vertical_band_invariance_margin": band_m,
         }
         report_file.write_text(
             json.dumps(report_payload, ensure_ascii=False, indent=2) + "\n",
@@ -662,31 +785,43 @@ def run_local_llm_fitting_workflow(
 
     # --- Stage 3: Concise Korean engineering summary via Local LLM ---
     if skip_summary_llm:
-        summary_ko = (
-            f"피팅 완료 — 수평 NRMSE={h_fit.diagnostics.nrmse_pct:.2f}% "
-            f"(R²={h_fit.diagnostics.r2:.4f}), "
-            f"수직 NRMSE={v_fit.diagnostics.nrmse_pct:.2f}% "
-            f"(R²={v_fit.diagnostics.r2:.4f})."
-        )
+        if isinstance(v_fit, VerticalSplitFitResult):
+            summary_ko = (
+                f"피팅 완료 — 수평 NRMSE={h_fit.diagnostics.nrmse_pct:.2f}%, "
+                f"수직 인장 NRMSE={v_fit.tension_diagnostics.nrmse_pct:.2f}%, "
+                f"수직 압축 NRMSE={v_fit.compression_diagnostics.nrmse_pct:.2f}%."
+            )
+        else:
+            summary_ko = (
+                f"피팅 완료 — 수평 NRMSE={h_fit.diagnostics.nrmse_pct:.2f}% "
+                f"(R²={h_fit.diagnostics.r2:.4f}), "
+                f"수직 NRMSE={v_fit.diagnostics.nrmse_pct:.2f}% "
+                f"(R²={v_fit.diagnostics.r2:.4f})."
+            )
     else:
         summary_system = (
             "당신은 고무 면진요소 ANSYS 해석 전문 엔지니어입니다. "
             "주어진 피팅 결과 JSON의 수치만 근거로 한국어 5줄 이내로 간결하게 보고하세요. "
             "(1) 단위/컬럼 해석 요약, (2) 수평/수직 피팅 정확도(NRMSE, R², 에너지 오차), "
-            "(3) 인장 대비 압축 강성비, (4) Workbench/APDL 적용 주의사항 1줄. "
+            "(3) 인장 대비 압축 강성비 및 나뭇잎 계수(eta_t, eta_c) 반영 여부, "
+            "(4) Workbench/APDL 적용 주의사항 1줄. "
             "절대 APDL 코드를 다시 작성하거나 숫자를 지어내지 마세요."
         )
+        mono_m, band_m = v_fit.params.grid_margins()
         summary_input = json.dumps(
             {
                 "plan_notes": plan.notes,
                 "horizontal_units": f"{hp.disp_unit} -> mm, {hp.force_unit} -> N",
-                "vertical_units": f"{vp.disp_unit} -> mm, {vp.force_unit} -> N",
+                "vertical_units": v_units_str,
                 "horizontal_diagnostics": asdict(h_fit.diagnostics),
-                "vertical_diagnostics": asdict(v_fit.diagnostics),
+                "vertical_diagnostics": v_diag_summary,
                 "compression_to_tension_stiffness_ratio": round(
                     v_fit.params.kv_bc / v_fit.params.kv_bt, 2
                 ),
-                "monotonicity_margin": round(v_fit.params.monotonicity_margin(), 2),
+                "eta_t": round(v_fit.params.eta_t, 2),
+                "eta_c": round(v_fit.params.eta_c, 2),
+                "monotonicity_margin": round(mono_m, 2),
+                "band_invariance_margin": round(band_m, 2),
                 "workbench_mode": ap.workbench_mode,
                 "target_cm_name": ap.target_cm_name,
             },

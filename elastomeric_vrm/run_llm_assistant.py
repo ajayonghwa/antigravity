@@ -1,19 +1,8 @@
 """CLI runner for the offline Local-LLM VRM-MSEM fitting & ANSYS command generator.
 
-Examples:
-    # 1) MacBook with local Ollama Gemma 4 E4B
-    PYTHONPATH=. .unified_venv/bin/python elastomeric_vrm/run_llm_assistant.py \
-        --horizontal data/shear.csv --vertical data/axial.csv \
-        --backend ollama --model gemma4:e4b \
-        --prompt "수평/수직 시험데이터 피팅해서 Workbench Spring용이랑 MAPDL 커맨드 만들어줘" \
-        --out output_fit
-
-    # 2) Offline Windows 11 with PolyStrata / llama.cpp OpenAI-compatible server (port 8080)
-    python elastomeric_vrm\run_llm_assistant.py ^
-        --horizontal data\shear.csv --vertical data\axial.csv ^
-        --backend openai --base-url http://127.0.0.1:8080/v1 --model gemma4-26b ^
-        --prompt "CM_ISOLATORS Named Selection 일괄 치환용 커맨드로 뽑아줘" ^
-        --out output_fit
+Supports both:
+    - Combined vertical CSV:    --horizontal shear.csv --vertical axial.csv
+    - Case-1 split CSVs (NEW):  --horizontal shear.csv --vertical-tension tens.csv --vertical-compression comp.csv
 """
 
 from __future__ import annotations
@@ -22,7 +11,6 @@ import argparse
 import sys
 from pathlib import Path
 
-# Allow running directly as `python elastomeric_vrm/run_llm_assistant.py`
 _REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
@@ -57,7 +45,17 @@ def main() -> None:
         description="Offline Local-LLM VRM-MSEM parameter fitter & ANSYS command generator"
     )
     parser.add_argument("--horizontal", required=True, help="Horizontal shear test CSV path")
-    parser.add_argument("--vertical", required=True, help="Vertical tension/compression test CSV path")
+    parser.add_argument("--vertical", default=None, help="Combined vertical tension/compression CSV path")
+    parser.add_argument(
+        "--vertical-tension",
+        default=None,
+        help="Separate vertical tension-only cyclic CSV path (Case-1 split mode)",
+    )
+    parser.add_argument(
+        "--vertical-compression",
+        default=None,
+        help="Separate vertical compression-only cyclic CSV path (Case-1 split mode)",
+    )
     parser.add_argument(
         "--prompt",
         default="수평/수직 시험데이터를 피팅해서 Workbench Spring과 MAPDL 커맨드를 생성해줘.",
@@ -84,11 +82,17 @@ def main() -> None:
     parser.add_argument("--timeout", type=int, default=120, help="LLM HTTP timeout (seconds)")
     args = parser.parse_args()
 
+    is_split = args.vertical_tension is not None and args.vertical_compression is not None
+    if not is_split and args.vertical is None:
+        parser.error("Specify either --vertical OR both --vertical-tension and --vertical-compression.")
+
     client = build_client(args)
     res = run_local_llm_fitting_workflow(
         llm_client=client,
         horizontal_csv=args.horizontal,
         vertical_csv=args.vertical,
+        vertical_tension_csv=args.vertical_tension,
+        vertical_compression_csv=args.vertical_compression,
         user_request=args.prompt,
         output_dir=args.out,
         maxiter_de=args.maxiter,
@@ -102,11 +106,23 @@ def main() -> None:
         f"units=({res.plan.horizontal.disp_unit}, {res.plan.horizontal.force_unit}), "
         f"N={res.plan.horizontal.n_springs}, hardening={res.plan.horizontal.include_hardening}"
     )
-    print(
-        f"    Vertical  : cols=({res.plan.vertical.u_col}, {res.plan.vertical.f_col}), "
-        f"units=({res.plan.vertical.disp_unit}, {res.plan.vertical.force_unit}), "
-        f"flip_sign={res.plan.vertical.flip_sign}, hardening={res.plan.vertical.include_hardening}"
-    )
+    if res.plan.vertical_split and res.plan.vertical_tension and res.plan.vertical_compression:
+        vt = res.plan.vertical_tension
+        vc = res.plan.vertical_compression
+        print(
+            f"    Vert Tens : cols=({vt.u_col}, {vt.f_col}), units=({vt.disp_unit}, {vt.force_unit}), "
+            f"flip={vt.flip_sign}, leaf={vt.allow_leaf}, loss={vt.loss_mode}"
+        )
+        print(
+            f"    Vert Comp : cols=({vc.u_col}, {vc.f_col}), units=({vc.disp_unit}, {vc.force_unit}), "
+            f"flip={vc.flip_sign}, leaf={vc.allow_leaf}, loss={vc.loss_mode}"
+        )
+    else:
+        v = res.plan.vertical
+        print(
+            f"    Vertical  : cols=({v.u_col}, {v.f_col}), units=({v.disp_unit}, {v.force_unit}), "
+            f"flip={v.flip_sign}, leaf={v.allow_leaf}, loss={v.loss_mode}"
+        )
     print(
         f"    ANSYS Mode: {res.plan.ansys.workbench_mode} "
         f"(cm={res.plan.ansys.target_cm_name}, keyopt1={res.plan.ansys.keyopt1})"

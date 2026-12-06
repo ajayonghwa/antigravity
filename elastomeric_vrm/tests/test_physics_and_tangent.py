@@ -46,6 +46,8 @@ def make_sample_params() -> Isolator3DParams:
         beta2_vt=0.15,    # 1/mm
         beta1_vc=4500.0,  # N strong compression stiffening
         beta2_vc=0.22,    # 1/mm
+        eta_t=450.0,      # N/mm tension leaf-loop slope
+        eta_c=4200.0,     # N/mm compression leaf-loop slope
     )
     return Isolator3DParams(horizontal=horiz, vertical=vert)
 
@@ -56,12 +58,16 @@ class TestVRMAndMSEMPhysics(unittest.TestCase):
 
     def test_real_constant_roundtrip(self) -> None:
         rc = self.params.to_real_constants()
-        self.assertEqual(len(rc), 18)
+        self.assertEqual(len(rc), 20)
         recovered = Isolator3DParams.from_real_constants(rc)
         self.assertEqual(recovered.to_real_constants(), rc)
+        # Backward compatibility: legacy 18-constant tuple sets eta_t = eta_c = 0.0
+        legacy = Isolator3DParams.from_real_constants(rc[:18])
+        self.assertEqual(legacy.vertical.eta_t, 0.0)
+        self.assertEqual(legacy.vertical.eta_c, 0.0)
 
     def test_symmetric_1d_tangent_vs_finite_diff(self) -> None:
-        u_prev, f_prev = -12.0, -25000.0
+        u_prev, f_prev = -12.0, -4500.0  # Inside [c-(-12), c+(-12)] = [-6658, +1342]
         eps = 1.0e-6
         for u_trial in (-40.0, -15.0, -5.0, 0.0, 15.0, 65.0, 950.0):  # 950 tests EXP_ARG_CAP
             f_val, kt = symmetric_vrm_step(
@@ -82,6 +88,7 @@ class TestVRMAndMSEMPhysics(unittest.TestCase):
     def test_asymmetric_1d_tangent_vs_finite_diff(self) -> None:
         vp = self.params.vertical
         self.assertGreater(vp.monotonicity_margin(), 0.0)
+        self.assertGreater(vp.band_invariance_margin(), 0.0)
         u_prev, f_prev = -1.5, -52000.0
         eps = 1.0e-7
         for u_trial in (-8.0, -3.0, -1.6, -1.4, -0.2, 0.2, 0.5, 4.0, 12.0, 150.0):

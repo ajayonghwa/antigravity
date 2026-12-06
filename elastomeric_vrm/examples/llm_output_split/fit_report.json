@@ -1,0 +1,173 @@
+{
+  "plan": {
+    "horizontal": {
+      "has_header": true,
+      "u_col": 1,
+      "f_col": 2,
+      "biaxial": false,
+      "biaxial_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "disp_unit": "mm",
+      "force_unit": "kN",
+      "include_hardening": true,
+      "n_springs": 12,
+      "flip_sign": false,
+      "allow_leaf": false,
+      "loss_mode": "all"
+    },
+    "vertical": {
+      "has_header": true,
+      "u_col": 1,
+      "f_col": 2,
+      "biaxial": false,
+      "biaxial_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "disp_unit": "mm",
+      "force_unit": "kN",
+      "include_hardening": true,
+      "n_springs": 12,
+      "flip_sign": false,
+      "allow_leaf": true,
+      "loss_mode": "stabilized"
+    },
+    "ansys": {
+      "workbench_mode": "spring",
+      "target_cm_name": null,
+      "keyopt1": 0,
+      "et_id": 1,
+      "real_id": 1
+    },
+    "vertical_split": true,
+    "vertical_tension": {
+      "has_header": true,
+      "u_col": 1,
+      "f_col": 2,
+      "biaxial": false,
+      "biaxial_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "disp_unit": "mm",
+      "force_unit": "kN",
+      "include_hardening": true,
+      "n_springs": 12,
+      "flip_sign": false,
+      "allow_leaf": true,
+      "loss_mode": "stabilized"
+    },
+    "vertical_compression": {
+      "has_header": true,
+      "u_col": 1,
+      "f_col": 2,
+      "biaxial": false,
+      "biaxial_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "disp_unit": "mm",
+      "force_unit": "kN",
+      "include_hardening": true,
+      "n_springs": 12,
+      "flip_sign": false,
+      "allow_leaf": true,
+      "loss_mode": "stabilized"
+    },
+    "notes": "수평 전단 데이터는 2번째 열(Shear_Disp_mm)을 변위(u), 3번째 열(Shear_Force_kN)을 힘(f)으로 사용합니다. 수직 데이터는 분리된 인장/압축 케이스를 사용합니다. 인장/압축 케이스 모두 'allow_leaf': true, 'loss_mode': 'stabilized'로 설정했습니다. 모든 단위는 mm와 kN을 기준으로 합니다. ANSYS Workbench Spring 모드를 사용합니다."
+  },
+  "unit_system": "mm-tonne-s-N-MPa",
+  "real_constants": [
+    12.0,
+    873.711542786078,
+    17964.86936139918,
+    0.12046828982871333,
+    593.2397551124552,
+    0.030233364687951257,
+    2930.8627283029127,
+    54658.086296883615,
+    1.3096020366870504,
+    -0.5785865315818375,
+    8524.356509927944,
+    21240.40168659297,
+    1.1668037760631733,
+    0.27908585863278357,
+    4.34326417131913,
+    0.009966260869449116,
+    563533.8149999694,
+    0.06475410651617247,
+    2051.6039098120386,
+    4559.995083890363
+  ],
+  "horizontal_params": {
+    "kh_b": 873.711542786078,
+    "fh_0": 17964.86936139918,
+    "alpha_h": 0.12046828982871333,
+    "beta1_h": 593.2397551124552,
+    "beta2_h": 0.030233364687951257,
+    "n_springs": 12
+  },
+  "horizontal_diagnostics": {
+    "rmse": 1040.1663132873432,
+    "nrmse_pct": 0.41500399887669326,
+    "r2": 0.9996946099546203,
+    "energy_exp": 12245330.023485899,
+    "energy_pred": 12262063.093851969,
+    "energy_err_pct": 0.13664858630985466,
+    "peak_pos_err_pct": 1.0406812662090046,
+    "peak_neg_err_pct": 1.5567555929441037
+  },
+  "vertical_params": {
+    "kv_bt": 2930.8627283029127,
+    "kv_bc": 54658.086296883615,
+    "gamma_s": 1.3096020366870504,
+    "u_s": -0.5785865315818375,
+    "fv_0t": 8524.356509927944,
+    "fv_0c": 21240.40168659297,
+    "alpha_vp": 1.1668037760631733,
+    "alpha_vm": 0.27908585863278357,
+    "beta1_vt": 4.34326417131913,
+    "beta2_vt": 0.009966260869449116,
+    "beta1_vc": 563533.8149999694,
+    "beta2_vc": 0.06475410651617247,
+    "eta_t": 2051.6039098120386,
+    "eta_c": 4559.995083890363
+  },
+  "vertical_diagnostics": {
+    "mode": "split_case1",
+    "loss_mode": "stabilized",
+    "allow_leaf": true,
+    "tension": {
+      "rmse": 603.514647968587,
+      "nrmse_pct": 1.0455477861233398,
+      "r2": 0.9989486326518108,
+      "energy_exp": 82293.40118535,
+      "energy_pred": 79303.87296106567,
+      "energy_err_pct": 3.6327678540725143,
+      "peak_pos_err_pct": 1.4343203813673728,
+      "peak_neg_err_pct": 8.342728301023843
+    },
+    "compression": {
+      "rmse": 3225.894436073214,
+      "nrmse_pct": 0.8220048774241852,
+      "r2": 0.9994493130491328,
+      "energy_exp": 444518.57825605,
+      "energy_pred": 427962.7685359736,
+      "energy_err_pct": 3.7244359470933,
+      "peak_pos_err_pct": 31.774804337010913,
+      "peak_neg_err_pct": 0.5921873938608033
+    }
+  },
+  "vertical_monotonicity_margin": 879.2588184908741,
+  "vertical_band_invariance_margin": 1763.0029945383767
+}
