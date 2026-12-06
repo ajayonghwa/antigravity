@@ -1,0 +1,41 @@
+! ===========================================================================
+! Classic ANSYS Mechanical APDL Standalone Snippet (USER300 VRM-MSEM Isolator)
+! Unit System: mm-tonne-s-N-MPa
+! Prerequisite: Compiled UPF DLL folder set in ANS_USER_PATH (e.g. ANS_USER_PATH_261)
+! ===========================================================================
+/PREP7
+USRELEM, 2, 3, LINE, 18, 36, 10, 0, 1, 0, 0
+USRDOF, DEFINE, UX, UY, UZ
+ET, 1, USER300
+KEYOPT, 1, 1, 0          ! 0=Global X/Y shear + Z vertical, 1=Element-aligned Z
+! --- VRM-MSEM 3D Isolator Real Constants (18 values, units: mm-tonne-s-N-MPa) ---
+!   R( 1) = 12  | n_springs: Number of radial shear springs (integer stored as float, 4..16, default 12)
+!   R( 2) = 873.71154  | kh_b: Horizontal macroscopic asymptotic post-yield shear stiffness (N/mm)
+!   R( 3) = 17964.869  | fh_0: Horizontal macroscopic hysteretic force half-width (N)
+!   R( 4) = 0.12046829  | alpha_h: Horizontal per-spring exponential transition parameter (1/mm)
+!   R( 5) = 593.23976  | beta1_h: Horizontal macroscopic S-hardening force amplitude (N, >= 0)
+!   R( 6) = 0.030233365  | beta2_h: Horizontal S-hardening exponential rate (1/mm, >= 0)
+!   R( 7) = 4110.0924  | kv_bt: Vertical tension asymptotic stiffness for u_z > 0 (N/mm)
+!   R( 8) = 34466.559  | kv_bc: Vertical compression asymptotic stiffness for u_z < 0 (N/mm)
+!   R( 9) = 1.2143785  | gamma_s: Vertical tension-compression stiffness transition sharpness (1/mm, > 0)
+!   R(10) = 0.31703055  | u_s: Vertical tension-compression transition center offset (mm)
+!   R(11) = 2386.6462  | fv_0t: Vertical tension hysteretic half-width (N, > 0)
+!   R(12) = 12510.823  | fv_0c: Vertical compression hysteretic half-width (N, > 0)
+!   R(13) = 0.45275717  | alpha_vp: Vertical loading (du_z > 0) exponential transition rate (1/mm, > 0)
+!   R(14) = 0.5978458  | alpha_vm: Vertical unloading (du_z < 0) exponential transition rate (1/mm, > 0)
+!   R(15) = 0.58094622  | beta1_vt: Vertical tension exponential hardening amplitude (N, >= 0)
+!   R(16) = 0.0083336528  | beta2_vt: Vertical tension exponential hardening rate (1/mm, >= 0)
+!   R(17) = 325093.96  | beta1_vc: Vertical compression exponential hardening amplitude (N, >= 0)
+!   R(18) = 0.035895115  | beta2_vc: Vertical compression exponential hardening rate (1/mm, >= 0)
+R, 1, 12, 873.71154, 17964.869, 0.12046829, 593.23976, 0.030233365
+RMORE, 4110.0924, 34466.559, 1.2143785, 0.31703055, 2386.6462, 12510.823
+RMORE, 0.45275717, 0.5978458, 0.58094622, 0.0083336528, 325093.96, 0.035895115
+! --- Assign to isolator elements (replace CM_ISOLATORS or create 2-node E, n1, n2) ---
+TYPE, 1
+REAL, 1
+! Example for existing 2-node element component:
+! CMSEL, S, CM_ISOLATORS
+! EMODIF, ALL, TYPE, 1
+! EMODIF, ALL, REAL, 1
+! ALLSEL, ALL
+/SOLU

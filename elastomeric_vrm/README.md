@@ -25,7 +25,10 @@ elastomeric_vrm/
 │   ├── msem_2d.py                    # 수평 2축 방사형 MSEM 엔진
 │   ├── isolator_3d.py                # ANSYS USER300 1:1 Python 트윈 (6-DOF, KeyOpt(1)=0/1)
 │   ├── fitter.py                     # 시험 CSV -> 파라미터 자동 피팅 (DE + TRF 하이브리드)
-│   └── apdl_export.py                # Workbench Command Snippet 자동 생성기
+│   ├── apdl_export.py                # Workbench + Classic MAPDL Command Snippet 자동 생성기
+│   └── llm_assistant.py              # 오프라인 Local LLM (Ollama gemma4:e4b / PolyStrata :8080/v1) 파이프라인
+├── run_llm_assistant.py              # Local LLM CLI 실행기
+├── run_llm_assistant_win.bat         # 오프라인 Windows 11 원클릭 실행 배치파일
 ├── upf/
 │   ├── userelem.F                    # ANSYS USER300 고정형식(<=72열) Fortran 서브루틴
 │   ├── build_upf_win_v261.bat        # 오프라인 Windows 11 (ANSYS 2026 R1 v261) DLL 빌드 스크립트

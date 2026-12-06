@@ -1,0 +1,110 @@
+{
+  "plan": {
+    "horizontal": {
+      "has_header": true,
+      "u_col": 1,
+      "f_col": 2,
+      "biaxial": false,
+      "biaxial_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "disp_unit": "mm",
+      "force_unit": "kN",
+      "include_hardening": true,
+      "n_springs": 12,
+      "flip_sign": false
+    },
+    "vertical": {
+      "has_header": true,
+      "u_col": 1,
+      "f_col": 2,
+      "biaxial": false,
+      "biaxial_cols": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "disp_unit": "mm",
+      "force_unit": "kN",
+      "include_hardening": true,
+      "n_springs": 12,
+      "flip_sign": false
+    },
+    "ansys": {
+      "workbench_mode": "spring",
+      "target_cm_name": null,
+      "keyopt1": 0,
+      "et_id": 1,
+      "real_id": 1
+    },
+    "notes": "수평 데이터는 2번째 열(Shear_Disp_mm)을 변위(u), 3번째 열(Shear_Force_kN)을 힘(f)으로 사용하며, 단위는 mm와 kN입니다. 수직 데이터는 2번째 열(Vert_Disp_mm)을 변위(u), 3번째 열(Vert_Load_kN)을 힘(f)으로 사용하며, 단위는 mm와 kN입니다. 수직 데이터는 인장/압축 방향을 고려하여 flip_sign을 false로 설정했습니다. ANSYS는 Workbench Connection Spring 모드를 사용합니다."
+  },
+  "unit_system": "mm-tonne-s-N-MPa",
+  "real_constants": [
+    12.0,
+    873.711542786078,
+    17964.86936139918,
+    0.12046828982871333,
+    593.2397551124552,
+    0.030233364687951257,
+    4110.0923593183015,
+    34466.55896709096,
+    1.2143785066884134,
+    0.3170305506398647,
+    2386.646175116979,
+    12510.823354798913,
+    0.4527571692389889,
+    0.5978457973716474,
+    0.5809462214281887,
+    0.008333652804324049,
+    325093.96295214066,
+    0.035895115303019275
+  ],
+  "horizontal_params": {
+    "kh_b": 873.711542786078,
+    "fh_0": 17964.86936139918,
+    "alpha_h": 0.12046828982871333,
+    "beta1_h": 593.2397551124552,
+    "beta2_h": 0.030233364687951257,
+    "n_springs": 12
+  },
+  "horizontal_diagnostics": {
+    "rmse": 1040.1663132873432,
+    "nrmse_pct": 0.41500399887669326,
+    "r2": 0.9996946099546203,
+    "energy_exp": 12245330.023485899,
+    "energy_pred": 12262063.093851969,
+    "energy_err_pct": 0.13664858630985466,
+    "peak_pos_err_pct": 1.0406812662090046,
+    "peak_neg_err_pct": 1.5567555929441037
+  },
+  "vertical_params": {
+    "kv_bt": 4110.0923593183015,
+    "kv_bc": 34466.55896709096,
+    "gamma_s": 1.2143785066884134,
+    "u_s": 0.3170305506398647,
+    "fv_0t": 2386.646175116979,
+    "fv_0c": 12510.823354798913,
+    "alpha_vp": 0.4527571692389889,
+    "alpha_vm": 0.5978457973716474,
+    "beta1_vt": 0.5809462214281887,
+    "beta2_vt": 0.008333652804324049,
+    "beta1_vc": 325093.96295214066,
+    "beta2_vc": 0.035895115303019275
+  },
+  "vertical_diagnostics": {
+    "rmse": 1451.3702797849808,
+    "nrmse_pct": 0.5450435601713264,
+    "r2": 0.9996555477705125,
+    "energy_exp": 147305.0914019,
+    "energy_pred": 149374.13747816297,
+    "energy_err_pct": 1.4045991598606031,
+    "peak_pos_err_pct": 0.6921891251160124,
+    "peak_neg_err_pct": 1.0875303770862674
+  },
+  "vertical_monotonicity_margin": 16214.679871976867
+}

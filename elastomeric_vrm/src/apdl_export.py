@@ -124,6 +124,55 @@ def generate_workbench_spring_snippet(
     )
 
 
+def generate_mapdl_standalone_snippet(
+    params: Isolator3DParams,
+    et_id: int = 1,
+    real_id: int = 1,
+    keyopt1: int = 0,
+) -> str:
+    """Generate a complete Classic Mechanical APDL (/PREP7) command block for USER300.
+
+    Only the validated 18 numeric Real Constants, ET/REAL IDs, and KEYOPT(1) change;
+    command syntax and ordering remain 100% fixed and deterministic.
+    """
+    params.validate()
+    if keyopt1 not in (0, 1):
+        raise ValueError(f"keyopt1 must be 0 (global axes) or 1 (element axes), got {keyopt1}")
+    if et_id < 1 or real_id < 1:
+        raise ValueError(f"et_id and real_id must be >= 1, got ({et_id}, {real_id})")
+
+    usrelem_cmd = (
+        f"USRELEM, 2, 3, LINE, {N_REAL_CONST}, {N_SAVE_VARS}, {N_RSLT_VAR}, 0, 1, 0, 0"
+    )
+    usrdof_cmd = "USRDOF, DEFINE, UX, UY, UZ"
+    r_block = format_apdl_real_constants(params, real_id=str(real_id))
+
+    return "\n".join(
+        [
+            "! ===========================================================================",
+            "! Classic ANSYS Mechanical APDL Standalone Snippet (USER300 VRM-MSEM Isolator)",
+            f"! Unit System: {params.unit_system}",
+            "! Prerequisite: Compiled UPF DLL folder set in ANS_USER_PATH (e.g. ANS_USER_PATH_261)",
+            "! ===========================================================================",
+            "/PREP7",
+            usrelem_cmd,
+            usrdof_cmd,
+            f"ET, {et_id}, USER300",
+            f"KEYOPT, {et_id}, 1, {keyopt1}          ! 0=Global X/Y shear + Z vertical, 1=Element-aligned Z",
+            r_block,
+            "! --- Assign to isolator elements (replace CM_ISOLATORS or create 2-node E, n1, n2) ---",
+            f"TYPE, {et_id}",
+            f"REAL, {real_id}",
+            "! Example for existing 2-node element component:",
+            "! CMSEL, S, CM_ISOLATORS",
+            f"! EMODIF, ALL, TYPE, {et_id}",
+            f"! EMODIF, ALL, REAL, {real_id}",
+            "! ALLSEL, ALL",
+            "/SOLU",
+        ]
+    )
+
+
 def save_workbench_snippet(
     params: Isolator3DParams,
     out_path: Path | str,
@@ -136,6 +185,23 @@ def save_workbench_snippet(
     path.parent.mkdir(parents=True, exist_ok=True)
     text = generate_workbench_spring_snippet(
         params, keyopt1=keyopt1, target_cm_name=target_cm_name, id_var=id_var
+    )
+    path.write_text(text + "\n", encoding="utf-8")
+    return path
+
+
+def save_mapdl_snippet(
+    params: Isolator3DParams,
+    out_path: Path | str,
+    et_id: int = 1,
+    real_id: int = 1,
+    keyopt1: int = 0,
+) -> Path:
+    """Write the generated Classic MAPDL standalone snippet to disk with UTF-8 encoding."""
+    path = Path(out_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = generate_mapdl_standalone_snippet(
+        params, et_id=et_id, real_id=real_id, keyopt1=keyopt1
     )
     path.write_text(text + "\n", encoding="utf-8")
     return path

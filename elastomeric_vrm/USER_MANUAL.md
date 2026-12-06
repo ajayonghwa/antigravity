@@ -13,6 +13,7 @@
 4. [Windows 11 ANSYS UPF DLL 빌드 절차](#4-windows-11-ansys-upf-dll-빌드-절차)
 5. [ANSYS Workbench Mechanical 적용 방법](#5-ansys-workbench-mechanical-적용-방법)
 6. [검증 결과 및 트러블슈팅 체크리스트](#6-검증-결과-및-트러블슈팅-체크리스트)
+7. [오프라인 Local LLM 연동 (데이터 → 피팅 → APDL 자동 생성)](#7-오프라인-local-llm-연동-데이터--피팅--apdl-자동-생성)
 
 ---
 
@@ -221,3 +222,38 @@ save_workbench_snippet(
 | `keyEleErr = 1`로 해석 중단 | ① 3절점 요소(`BEAM188`)에 적용<br>② `KeyOpt(1)=1`인데 두 절점이 일치(영길이)<br>③ `R(1..18)` 중 양수 필수 파라미터가 `0` 이하 | ① 2절점 Spring/`LINK180` 사용<br>② 영길이 요소는 `KEYOPT, ..., 1, 0` 사용<br>③ `R`/`RMORE` 18개 값 누락 여부 확인 |
 | `ANSUSERSHARED.bat` 실행 시 `ifort not recognized` | oneAPI 2025+에서 `ifort` 삭제됨 | `ANSUSERSHARED.bat` 복사본에서 `ifort` → `ifx` 수정 또는 oneAPI 2024 설치 |
 | Workbench에서 스니펫 이후 경계조건/접촉 에러 | Spring 스니펫 안에 `/SOLU`를 넣음 | 오브젝트 하위 스니펫에는 `/PREP7`, `/SOLU`를 넣지 말 것 |
+
+---
+
+## 7. 오프라인 Local LLM 연동 (데이터 → 피팅 → APDL 자동 생성)
+
+오프라인 Windows 11 PC(또는 macOS 로컬 Ollama)에서 시험 CSV 파일과 자연어 요청만 넘기면 **Local LLM + 결정론적 Python 피팅 엔진 + 고정 APDL 템플릿**이 결합해 Workbench 및 Classic MAPDL 커맨드를 자동 생성합니다.
+
+### 7.1 왜 '제약된 JSON(Constrained JSON) + 고정 템플릿' 구조인가?
+* **LLM이 담당하는 일:** CSV 헤더·샘플 행·최소/최대값을 보고 **시간 열 건너뛰기, 변위/하중 컬럼 인덱스, 단위(`kN`, `tf`, `m` 등 → `mm-N`), 인장/압축 부호 반전 여부, Workbench 적용 모드(`_sid` vs Named Selection)**를 JSON으로만 결정하고, 마지막에 피팅 결과 한국어 요약을 작성합니다.
+* **Python이 담당하는 일:** 단위 환산, `DE + TRF` 수치 최적화, 그리고 **고정 템플릿에 검증된 18개 숫자만 채워 넣기**. LLM이 APDL 문법을 환각(Hallucination)할 원천 가능성이 0%입니다.
+* **외부 의존성 제로:** Python 표준 라이브러리 `urllib.request`만 사용하며, 사내 프록시(`HTTP_PROXY`)가 켜진 PC에서도 `127.0.0.1`은 자동으로 프록시를 우회합니다.
+
+### 7.2 실행 예시
+
+#### (A) macOS — 로컬 Ollama `gemma4:e4b` 테스트
+```bash
+python elastomeric_vrm/run_llm_assistant.py \
+  --horizontal elastomeric_vrm/examples/sample_data/sample_shear_kN.csv \
+  --vertical   elastomeric_vrm/examples/sample_data/sample_axial_kN.csv \
+  --backend ollama --model gemma4:e4b \
+  --prompt "수평/수직 시험데이터를 피팅해서 Workbench Spring(_sid)과 Classic APDL 커맨드 둘 다 만들어줘" \
+  --out elastomeric_vrm/examples/llm_output
+```
+
+#### (B) 오프라인 Windows 11 — PolyStrata / llama.cpp (`http://127.0.0.1:8080/v1`, Gemma 4 26B 등)
+배치 파일 한 줄로 실행할 수 있습니다 (`run_llm_assistant_win.bat` 내부 `BACKEND`/`MODEL`만 환경에 맞게 1회 확인):
+```bat
+elastomeric_vrm\run_llm_assistant_win.bat data\shear.csv data\axial.csv "CM_ISOLATORS 일괄 치환용 커맨드로 뽑아줘"
+```
+
+### 7.3 자동 생성되는 출력 파일 (`--out` 폴더)
+* `workbench_snippet.inp` — Workbench Mechanical (`Connection > Spring` `_sid` 또는 Named Selection) 복사용 APDL
+* `mapdl_standalone.inp` — Classic Mechanical APDL (`/PREP7` ~ `/SOLU`) 독립 실행용 APDL
+* `fit_report.json` — LLM 해석 계획, 18개 `RealConst`, `NRMSE`·`$R^2$`·소산에너지 오차·단조성 여유 기록
+
