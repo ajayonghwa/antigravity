@@ -15,6 +15,10 @@ description: >-
 Follow this structured analytical mechanics protocol whenever solving dynamics, vibration,
 mechanism, drivetrain, or pre-FEM load problems.
 
+## Step 0: Arbitrary 3D Geometry Idealization Protocol (for Real Complex Parts)
+
+When given a real 3D mechanical assembly, first present a concise **Idealization Table** mapping each real component to rigid bodies, lumped inertias, joints/gears/screws, or equivalent springs/dampers, explicitly noting what is kept vs. omitted (local elasticity, backlash, 3D contact) in Sections 4 & 9.
+
 ## Core Principle: LLM = Physicist/Modeler, Python (SymPy/SciPy) = Mathematician/Verifier
 
 Never derive multi-step coupled equations of motion purely by hand in prose (sign errors,

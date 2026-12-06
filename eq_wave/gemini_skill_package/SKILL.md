@@ -16,6 +16,10 @@ description: >-
 Follow this structured wave physics & vibro-acoustics protocol whenever solving elastic wave,
 metal impact, Acoustic Black Hole (ABH), dispersion, or structure-borne noise problems.
 
+## Step 0: Arbitrary 3D Geometry Idealization Protocol (for Real Complex Parts)
+
+When given an arbitrary 3D metal impact, ABH, or housing noise problem, first present a concise **Idealization Table** mapping the contact zone (equivalent Hertz $R^*$ or 1D bar face) and bulk geometry (lumped mass, stepped bar, EB/Timoshenko beam, Kirchhoff plate, ABH taper), check validity ($t_c/(2L/c)$, $h/\lambda$, $p_0/\sigma_y$), and state omitted 3D effects in Sections 4 & 9.
+
 ## Core Principle: Physicist (LLM) + Mathematician/Simulator (SymPy/SciPy/2D-FFT) + Automated Verifier
 
 Never guess dispersion signs, baffle radiation factors ($2\pi$ vs $4\pi$), or impedance flux
