@@ -326,6 +326,14 @@ class _IRBuilder:
             candidate = (self.base_dir / p).resolve()
             if candidate.exists():
                 return candidate
+            # Fallback 1: basename match directly in base_dir (e.g. browser multi-file upload)
+            flat = (self.base_dir / p.name).resolve()
+            if flat.exists():
+                return flat
+            # Fallback 2: search subdirectories of base_dir by basename
+            for hit in self.base_dir.rglob(p.name):
+                if hit.is_file():
+                    return hit.resolve()
         return p.resolve() if p.exists() else None
 
     def parse_inlines(self, inline_token: Token) -> list[InlineNode]:

@@ -155,6 +155,12 @@ class _HtmlIRBuilder:
             cand = (self.base_dir / p).resolve()
             if cand.exists():
                 return cand
+            flat = (self.base_dir / p.name).resolve()
+            if flat.exists():
+                return flat
+            for hit in self.base_dir.rglob(p.name):
+                if hit.is_file():
+                    return hit.resolve()
         return p.resolve() if p.exists() else None
 
     def _split_text_with_math(

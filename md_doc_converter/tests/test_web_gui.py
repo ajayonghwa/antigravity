@@ -56,7 +56,7 @@ class TestWebGuiBackend(unittest.TestCase):
 |---|---|
 | 질량 | $m = 10$ |
 
-![테스트 그래프](plot.png)
+![테스트 그래프](figures/plot.png)
 """
         res = handle_convert_payload(
             {
@@ -70,6 +70,7 @@ class TestWebGuiBackend(unittest.TestCase):
             }
         )
         self.assertTrue(res["ok"])
+        self.assertEqual(res.get("warnings"), [])
         self.assertEqual(len(res["files"]), 2)
         self.assertIsNotNone(res["zip_url"])
 

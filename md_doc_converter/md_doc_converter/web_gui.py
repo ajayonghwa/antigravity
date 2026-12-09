@@ -28,6 +28,9 @@ from typing import Any
 from urllib.parse import urlparse
 
 from .cli import _ensure_venv_paths, convert_file
+from .html_parser import parse_html_file
+from .ir import BlockQuoteBlock, HeadingBlock, ImageBlock, InlineImage, ListBlock, ParagraphBlock, TableBlock
+from .md_parser import parse_markdown_file
 from .style_profile import StyleProfile
 
 PROJECT_DIR = Path(__file__).resolve().parents[1]
@@ -210,8 +213,45 @@ def handle_convert_payload(payload: dict[str, Any]) -> dict[str, Any]:
     generated_files: list[dict[str, Any]] = []
     file_map: dict[str, Path] = {}
     logs: list[str] = []
+    warnings: list[str] = []
+
+    def collect_missing_images(path: Path) -> list[str]:
+        ir = parse_html_file(path) if path.suffix.lower() in (".html", ".htm") else parse_markdown_file(path)
+        missing: list[str] = []
+
+        def walk_inlines(nodes) -> None:
+            for n in nodes:
+                if isinstance(n, InlineImage) and n.resolved_path is None:
+                    missing.append(n.src)
+
+        def walk_blocks(blks) -> None:
+            for b in blks:
+                if isinstance(b, ImageBlock) and b.resolved_path is None:
+                    missing.append(b.src)
+                elif isinstance(b, (HeadingBlock, ParagraphBlock)):
+                    walk_inlines(b.inlines)
+                elif isinstance(b, TableBlock):
+                    for c in b.headers:
+                        walk_inlines(c.inlines)
+                    for r in b.rows:
+                        for c in r:
+                            walk_inlines(c.inlines)
+                elif isinstance(b, ListBlock):
+                    for it in b.items:
+                        walk_inlines(it.inlines)
+                        walk_blocks(it.children)
+                elif isinstance(b, BlockQuoteBlock):
+                    walk_blocks(b.blocks)
+
+        walk_blocks(ir.blocks)
+        return missing
 
     for doc_path in input_docs:
+        missing_imgs = collect_missing_images(doc_path)
+        for msrc in missing_imgs:
+            warnings.append(
+                f"{doc_path.name}: 그림 파일을 찾지 못함 ({msrc}) — 해당 그림 파일(또는 폴더 전체)을 함께 끌어다 놓거나 고급 옵션에 로컬 경로를 입력해 주세요."
+            )
         t0 = time.perf_counter()
         outs = convert_file(
             doc_path,
@@ -266,6 +306,7 @@ def handle_convert_payload(payload: dict[str, Any]) -> dict[str, Any]:
         "files": generated_files,
         "zip_url": zip_url,
         "logs": logs,
+        "warnings": warnings,
     }
 
 
@@ -554,9 +595,15 @@ INDEX_HTML = r"""<!DOCTYPE html>
   <section class="card">
     <h2 class="card-title"><span class="badge">1</span> 변환할 파일 선택 (.md / .html)</h2>
     <div id="docDrop" class="dropzone" onclick="document.getElementById('docInput').click()">
-      <div><strong>여기에 .md 또는 .html 파일을 끌어다 놓거나 클릭하세요</strong></div>
-      <div class="hint">문서에 포함된 그림 파일(.png, .jpg 등)도 함께 끌어다 놓으면 자동으로 삽입됩니다. (여러 개 선택 가능)</div>
+      <div><strong>여기에 .md / .html 파일 또는 폴더 전체를 끌어다 놓거나 클릭하세요</strong></div>
+      <div class="hint">문서에 그림이 들어있으면 그림 파일(.png/.jpg)을 함께 끌어다 놓거나 아래 [폴더 전체 선택]을 누르세요.</div>
       <input id="docInput" type="file" multiple accept=".md,.markdown,.html,.htm,.png,.jpg,.jpeg,.webp,.gif,.bmp" class="hidden" />
+      <input id="folderInput" type="file" webkitdirectory directory multiple class="hidden" />
+    </div>
+    <div class="row" style="margin-top: 8px;">
+      <button type="button" class="btn-secondary" onclick="document.getElementById('docInput').click()">파일 선택</button>
+      <button type="button" class="btn-secondary" onclick="document.getElementById('folderInput').click()">폴더 전체 선택 (그림 포함)</button>
+      <button type="button" class="btn-secondary" onclick="clearFiles()" style="margin-left:auto;">목록 비우기</button>
     </div>
     <div id="fileList" class="file-list"></div>
 
@@ -694,6 +741,7 @@ let templateFile = null;
 let customJsonFile = null;
 
 const DOC_EXTS = ['.md', '.markdown', '.html', '.htm'];
+const IMG_EXTS = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp', '.svg'];
 
 function extOf(name) {
   const idx = name.lastIndexOf('.');
@@ -705,11 +753,47 @@ function addFiles(fileList) {
     const ext = extOf(f.name);
     if (DOC_EXTS.includes(ext)) {
       if (!docFiles.some(x => x.name === f.name)) docFiles.push(f);
-    } else {
+    } else if (IMG_EXTS.includes(ext)) {
       if (!assetFiles.some(x => x.name === f.name)) assetFiles.push(f);
     }
   }
   renderFileChips();
+}
+
+function clearFiles() {
+  docFiles.length = 0;
+  assetFiles.length = 0;
+  renderFileChips();
+}
+
+async function traverseEntry(entry, out) {
+  if (entry.isFile) {
+    await new Promise(resolve => entry.file(f => { out.push(f); resolve(); }, () => resolve()));
+  } else if (entry.isDirectory) {
+    const reader = entry.createReader();
+    const entries = await new Promise(resolve => reader.readEntries(res => resolve(res), () => resolve([])));
+    for (const child of entries) await traverseEntry(child, out);
+  }
+}
+
+function wireDocDropzone() {
+  const z = document.getElementById('docDrop');
+  z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('dragover'); });
+  z.addEventListener('dragleave', () => z.classList.remove('dragover'));
+  z.addEventListener('drop', async e => {
+    e.preventDefault();
+    z.classList.remove('dragover');
+    const items = e.dataTransfer.items;
+    if (items && items.length && items[0].webkitGetAsEntry) {
+      const collected = [];
+      for (const it of items) {
+        const entry = it.webkitGetAsEntry();
+        if (entry) await traverseEntry(entry, collected);
+      }
+      if (collected.length) { addFiles(collected); return; }
+    }
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  });
 }
 
 function renderFileChips() {
@@ -742,8 +826,9 @@ function wireDropzone(zoneId, onFiles) {
   });
 }
 
-wireDropzone('docDrop', addFiles);
+wireDocDropzone();
 document.getElementById('docInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
+document.getElementById('folderInput').addEventListener('change', e => { addFiles(e.target.files); e.target.value = ''; });
 
 wireDropzone('tplDrop', files => {
   const f = Array.from(files).find(x => x.name.toLowerCase().endsWith('.hwpx'));
@@ -868,6 +953,9 @@ async function runConvert() {
 
     let html = `<strong>변환 완료!</strong> (${data.files.length}개 파일 생성)`;
     if (data.output_dir) html += `<div style="margin-top:4px;font-size:12px;">저장 위치: <code>${data.output_dir}</code></div>`;
+    if (data.warnings && data.warnings.length) {
+      html += `<div style="margin-top:8px;padding:8px 10px;border-radius:6px;background:#fffbeb;border:1px solid #fcd34d;color:#92400e;font-size:12.5px;"><strong>⚠ 주의:</strong><br>${data.warnings.join('<br>')}</div>`;
+    }
     html += '<div class="dl-list">';
     for (const f of data.files) {
       const kb = (f.size_bytes / 1024).toFixed(1);
