@@ -19,6 +19,7 @@ from .ir import (
     TableBlock,
 )
 from .md_parser import parse_markdown_file
+from .style_profile import StyleProfile
 
 
 def _ensure_venv_paths() -> None:
@@ -77,6 +78,8 @@ def convert_file(
     hwpx_eq_mode: str = "native",
     pptx_eq_mode: str = "omml",
     slide_split_level: int = 2,
+    style_profile: StyleProfile | None = None,
+    template_path: Path | None = None,
     validate_hwpx: bool = True,
 ) -> dict[str, Path]:
     """Convert a single Markdown file to requested formats (hwpx, docx, pptx)."""
@@ -91,7 +94,13 @@ def convert_file(
     if "hwpx" in formats:
         from .exporters.hwpx_exporter import export_hwpx
         out_hwpx = output_dir / f"{stem}.hwpx"
-        export_hwpx(doc_ir, out_hwpx, eq_mode=hwpx_eq_mode)  # type: ignore[arg-type]
+        export_hwpx(
+            doc_ir,
+            out_hwpx,
+            eq_mode=hwpx_eq_mode,  # type: ignore[arg-type]
+            style_profile=style_profile,
+            template_path=template_path,
+        )
         if validate_hwpx:
             from hwpx.tools.package_validator import validate_package
             rep = validate_package(str(out_hwpx))
@@ -143,7 +152,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     p.add_argument(
         "inputs",
-        nargs="+",
+        nargs="*",
         help="Input .md file(s) or directory containing .md files.",
     )
     p.add_argument(
@@ -162,6 +171,32 @@ def build_parser() -> argparse.ArgumentParser:
         "--recursive",
         action="store_true",
         help="When an input is a directory, search recursively for .md files.",
+    )
+    p.add_argument(
+        "--style",
+        default=None,
+        help="Path to a customizable JSON style profile (6 core styles + custom_styles).",
+    )
+    p.add_argument(
+        "--preset",
+        choices=["tech_report", "official_kr"],
+        default="tech_report",
+        help="Built-in style preset when --style is omitted or with --init-style (default: tech_report).",
+    )
+    p.add_argument(
+        "--init-style",
+        default=None,
+        help="Generate an editable JSON style profile template at the given path and exit.",
+    )
+    p.add_argument(
+        "--template",
+        default=None,
+        help="Reference .hwpx template file (inherits margins, header/footer, page numbers, and styles).",
+    )
+    p.add_argument(
+        "--extract-style",
+        default=None,
+        help="Extract a StyleProfile JSON from a reference .hwpx file (use -o for output JSON path) and exit.",
     )
     p.add_argument(
         "--hwpx-eq-mode",
@@ -193,7 +228,46 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: Sequence[str] | None = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
+
+    if args.init_style:
+        prof = StyleProfile.preset(args.preset)
+        out_path = prof.to_json(args.init_style)
+        print(f"[OK] Generated editable style profile ({args.preset}) -> {out_path}")
+        return 0
+
+    if args.extract_style:
+        ref_hwpx = Path(args.extract_style).expanduser().resolve()
+        if not ref_hwpx.is_file():
+            print(f"[ERROR] Reference .hwpx not found: {ref_hwpx}", file=sys.stderr)
+            return 1
+        prof = StyleProfile.from_hwpx(ref_hwpx)
+        out_json = (
+            Path(args.output_dir).expanduser().resolve()
+            if args.output_dir
+            else ref_hwpx.with_name(f"{ref_hwpx.stem}_style.json")
+        )
+        if out_json.is_dir():
+            out_json = out_json / f"{ref_hwpx.stem}_style.json"
+        saved = prof.to_json(out_json)
+        print(f"[OK] Extracted style profile from {ref_hwpx.name} -> {saved}")
+        return 0
+
+    if not args.inputs:
+        parser.error("Input .md file(s) required (or use --init-style / --extract-style).")
+
     formats = _parse_formats(args.to)
+    tpl_path = Path(args.template).expanduser().resolve() if args.template else None
+    if tpl_path is not None and not tpl_path.is_file():
+        print(f"[ERROR] Template .hwpx not found: {tpl_path}", file=sys.stderr)
+        return 1
+
+    if args.style:
+        profile: StyleProfile | None = StyleProfile.from_json(args.style)
+    elif tpl_path is not None:
+        # Let hwpx_exporter inherit styles directly from the reference template
+        profile = None
+    else:
+        profile = StyleProfile.preset(args.preset)
 
     md_files: list[Path] = []
     for inp in args.inputs:
@@ -223,6 +297,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             hwpx_eq_mode=args.hwpx_eq_mode,
             pptx_eq_mode=args.pptx_eq_mode,
             slide_split_level=args.slide_split_level,
+            style_profile=profile,
+            template_path=tpl_path,
             validate_hwpx=not args.no_validate_hwpx,
         )
     return 0

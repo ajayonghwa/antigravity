@@ -49,23 +49,27 @@ InlineNode = Union[TextRun, InlineMath, LineBreak, InlineImage]
 class HeadingBlock:
     level: int  # 1..6
     inlines: list[InlineNode] = field(default_factory=list)
+    style_name: str | None = None
 
 
 @dataclass
 class ParagraphBlock:
     inlines: list[InlineNode] = field(default_factory=list)
+    style_name: str | None = None
 
 
 @dataclass
 class DisplayMathBlock:
     latex: str
     label: str | None = None
+    style_name: str | None = None
 
 
 @dataclass
 class CodeBlock:
     code: str
     language: str = ""
+    style_name: str | None = None
 
 
 @dataclass
@@ -74,6 +78,7 @@ class ImageBlock:
     alt: str = ""
     caption: str = ""
     resolved_path: Path | None = None
+    style_name: str | None = None
 
 
 @dataclass
@@ -88,6 +93,8 @@ class TableBlock:
     headers: list[TableCell] = field(default_factory=list)
     rows: list[list[TableCell]] = field(default_factory=list)
     alignments: list[Literal["left", "center", "right"]] = field(default_factory=list)
+    caption: str = ""
+    style_name: str | None = None
 
 
 @dataclass
@@ -101,17 +108,19 @@ class ListBlock:
     ordered: bool = False
     start: int = 1
     items: list[ListItem] = field(default_factory=list)
+    style_name: str | None = None
 
 
 @dataclass
 class BlockQuoteBlock:
     blocks: list["BlockNode"] = field(default_factory=list)
     callout_type: str | None = None  # NOTE, TIP, IMPORTANT, WARNING, CAUTION
+    style_name: str | None = None
 
 
 @dataclass
 class HorizontalRuleBlock:
-    pass
+    style_name: str | None = None
 
 
 BlockNode = Union[

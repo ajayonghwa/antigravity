@@ -13,6 +13,7 @@ from hwpx.document import HwpxDocument
 
 from ..equation_hwp import estimate_hwp_equation_box, latex_to_hwp_script
 from ..equation_image import render_latex_to_png
+from ..style_profile import ParagraphStyleSpec, StyleProfile
 from ..ir import (
     BlockNode,
     BlockQuoteBlock,
@@ -39,23 +40,39 @@ HS_NS = "http://www.hancom.co.kr/hwpml/2011/section"
 HH_NS = "http://www.hancom.co.kr/hwpml/2011/head"
 HC_NS = "http://www.hancom.co.kr/hwpml/2011/core"
 
-# Page layout constants (A4 portrait in Skeleton.hwpx: 59528 x 84186, L/R margin 8504 => 42520)
+# Page layout constants (A4 portrait default in Skeleton.hwpx)
 A4_PRINTABLE_WIDTH = 42500
 A4_PRINTABLE_HEIGHT = 62000
 DEFAULT_DPI = 96.0
 HWPUNIT_PER_INCH = 7200.0
+HWPUNIT_PER_MM = HWPUNIT_PER_INCH / 25.4  # 283.464567
 
 BULLET_MARKERS = ("• ", "◦ ", "▪ ")
 
-# Heading styling: level -> (height_hwpunit, color_hex, prev_space_hwpchar, next_space_hwpchar)
-_HEADING_SPECS: dict[int, tuple[int, str, int, int]] = {
-    1: (1600, "#1B365D", 700, 320),
-    2: (1300, "#1F4E79", 560, 260),
-    3: (1150, "#2B547E", 440, 200),
-    4: (1050, "#2C3E50", 340, 160),
-    5: (1000, "#334155", 280, 130),
-    6: (950, "#475569", 240, 110),
-}
+
+def _mm_to_hwpunit(mm: float) -> int:
+    return max(0, int(round(mm * HWPUNIT_PER_MM)))
+
+
+def _pt_to_char_height(pt: float) -> int:
+    return max(400, int(round(pt * 100.0)))
+
+
+def _pt_to_para_case_unit(pt: float) -> int:
+    """Convert pt to hp:case unit (hp:case=1x=50/pt, hp:default=2x=100/pt=HWPUNIT)."""
+    return int(round(pt * 50.0))
+
+
+def _inlines_plain_text(inlines: list[InlineNode]) -> str:
+    parts: list[str] = []
+    for n in inlines:
+        if isinstance(n, TextRun):
+            parts.append(n.text)
+        elif isinstance(n, InlineMath):
+            parts.append(f"${n.latex}$")
+        elif isinstance(n, LineBreak):
+            parts.append(" ")
+    return "".join(parts).strip()
 
 _CALLOUT_COLORS: dict[str, str] = {
     "NOTE": "#2563EB",
@@ -199,31 +216,82 @@ def _compute_column_widths(table: TableBlock, num_cols: int, total_width: int) -
 
 
 class _HwpxBuilder:
-    """Builds a validated HWPX document from DocumentIR."""
+    """Builds a validated HWPX document from DocumentIR using a shared StyleProfile."""
 
-    def __init__(self, eq_mode: Literal["native", "image"] = "native") -> None:
+    def __init__(
+        self,
+        eq_mode: Literal["native", "image"] = "native",
+        style_profile: StyleProfile | None = None,
+        template_path: Path | None = None,
+    ) -> None:
         self.eq_mode = eq_mode
-        self.doc = HwpxDocument.new()
+        self.template_path = template_path
+        if style_profile is not None:
+            self.profile = style_profile
+        elif template_path is not None and template_path.is_file():
+            self.profile = StyleProfile.from_hwpx(template_path)
+        else:
+            self.profile = StyleProfile.preset("tech_report")
+        self.doc = self._open_base_document(template_path)
         self.header = self.doc.headers[0]
         self.section = self.doc.sections[0]
-        self._obj_id_seq = 100000
+        self._obj_id_seq = self._compute_initial_obj_id_seq()
+        self._table_counter = 0
+        self._figure_counter = 0
 
-        # Preserve initial paragraph so its <hp:secPr> is NEVER stripped
+        # When starting from a reference .hwpx template, clear sample body paragraphs while
+        # preserving <hp:secPr> + <hp:ctrl> (header/footer/page numbers/columns).
+        if template_path is not None and template_path.is_file():
+            self._prepare_template_section()
+
+        # Preserve initial paragraph so its <hp:secPr> and template <hp:ctrl> are NEVER stripped
         self._initial_p: LET._Element | None = self.section.element.find(_hp("p"))
         self._used_initial_p = False
 
         # Caches for header.xml definitions
+        self._font_cache: dict[str, str] = {}
         self._char_pr_cache: dict[tuple, str] = {}
         self._para_pr_cache: dict[tuple, str] = {}
         self._border_fill_cache: dict[tuple, str] = {}
+        # Named HWP F6 styles: style_key -> (style_id, para_pr_id, char_pr_id, font_ref, spec)
+        self._registered_styles: dict[str, tuple[str, str, str, str, ParagraphStyleSpec]] = {}
 
-        # Pre-resolve basic table border fill
-        self._table_body_bf = self.doc._root.ensure_basic_border_fill()
-        self._table_header_bf = self._ensure_border_fill(
-            border_color="#64748B",
-            border_width="0.12 mm",
-            fill_color="#E8EEF5",
+        # Apply page margins (Stage 1: from profile; Stage 2 template keeps template margins unless overridden)
+        self._printable_width = A4_PRINTABLE_WIDTH
+        self._printable_height = A4_PRINTABLE_HEIGHT
+        self._apply_page_style()
+
+        # Pre-resolve fonts & register all 6 core + custom_styles into <hh:styles> (HWP F6 styles)
+        self._register_profile_styles()
+
+        # Pre-resolve table & code border fills driven by StyleProfile
+        ts = self.profile.table
+        b_width = f"{ts.border_width_mm:.2f} mm"
+        self._table_body_bf = self._ensure_border_fill(
+            border_color=ts.border_color,
+            border_width=b_width,
+            fill_color="none",
             all_sides=True,
+        )
+        self._table_stripe_bf = (
+            self._ensure_border_fill(
+                border_color=ts.border_color,
+                border_width=b_width,
+                fill_color=ts.stripe_bg,
+                all_sides=True,
+            )
+            if ts.stripe_bg and ts.stripe_bg.lower() not in ("none", "#ffffff")
+            else self._table_body_bf
+        )
+        self._table_header_bf = (
+            self._ensure_border_fill(
+                border_color=ts.border_color,
+                border_width=b_width,
+                fill_color=ts.header_bg,
+                all_sides=True,
+            )
+            if ts.header_bg and ts.header_bg.lower() != "none"
+            else self._table_body_bf
         )
         self._code_box_bf = self._ensure_border_fill(
             border_color="#CBD5E1",
@@ -231,6 +299,268 @@ class _HwpxBuilder:
             fill_color="#F8FAFC",
             all_sides=True,
         )
+
+    @staticmethod
+    def _open_base_document(template_path: Path | None) -> HwpxDocument:
+        """Open a blank Skeleton or a Stage-2 reference .hwpx template."""
+        if template_path is not None and template_path.is_file():
+            return HwpxDocument.open(str(template_path))
+        return HwpxDocument.new()
+
+    def _compute_initial_obj_id_seq(self) -> int:
+        """Ensure monotonic object IDs never collide with existing template shape/pic/table IDs."""
+        max_id = 100000
+        for el in self.section.element.iter():
+            for attr in ("id", "instid"):
+                val = el.get(attr)
+                if val and val.isdigit():
+                    num = int(val)
+                    if num < 2_000_000_000:
+                        max_id = max(max_id, num)
+        return max_id + 100
+
+    @staticmethod
+    def _is_chrome_run(run_el: LET._Element) -> bool:
+        """Return True if a <hp:run> holds section/header/footer/pageNum chrome."""
+        if run_el.tag != _hp("run"):
+            return False
+        if run_el.find(_hp("secPr")) is not None:
+            return True
+        for ctrl in run_el.findall(_hp("ctrl")):
+            for child in ctrl:
+                local = child.tag.split("}", 1)[-1]
+                if local in ("colPr", "header", "footer", "pageNumPos", "pageHiding", "newNum", "autoNum"):
+                    return True
+        return False
+
+    def _prepare_template_section(self) -> None:
+        """Strip sample body paragraphs from a reference .hwpx template while keeping page chrome."""
+        sec_el = self.section.element
+        all_ps = sec_el.findall(_hp("p"))
+        if not all_ps:
+            return
+
+        first_p = all_ps[0]
+        preserved_runs: list[LET._Element] = []
+
+        for p in all_ps:
+            for child in list(p):
+                if self._is_chrome_run(child):
+                    # Keep ONLY secPr and chrome ctrl elements inside the preserved run
+                    clean_run = LET.Element(_hp("run"), dict(child.attrib))
+                    for sub in child:
+                        if sub.tag == _hp("secPr") or sub.tag == _hp("ctrl"):
+                            clean_run.append(deepcopy(sub))
+                    if len(clean_run) > 0:
+                        preserved_runs.append(clean_run)
+
+        # Remove all extra paragraphs beyond first_p
+        for extra_p in all_ps[1:]:
+            sec_el.remove(extra_p)
+
+        # Replace children of first_p with preserved chrome runs only
+        for child in list(first_p):
+            first_p.remove(child)
+        for prun in preserved_runs:
+            first_p.append(prun)
+
+        self.section.mark_dirty()
+
+    def _apply_page_style(self) -> None:
+        """Apply StyleProfile.page margins to <hp:pagePr> and compute printable box."""
+        sec_pr = self.section.element.find(f".//{_hp('secPr')}")
+        if sec_pr is None:
+            return
+        page_pr = sec_pr.find(_hp("pagePr"))
+        if page_pr is None:
+            return
+
+        if self.template_path is None:
+            pg = self.profile.page
+            w_hu = _mm_to_hwpunit(pg.width_mm)
+            h_hu = _mm_to_hwpunit(pg.height_mm)
+            page_pr.set("width", str(w_hu))
+            page_pr.set("height", str(h_hu))
+            m_el = page_pr.find(_hp("margin"))
+            if m_el is not None:
+                m_el.set("left", str(_mm_to_hwpunit(pg.margin_left_mm)))
+                m_el.set("right", str(_mm_to_hwpunit(pg.margin_right_mm)))
+                m_el.set("top", str(_mm_to_hwpunit(pg.margin_top_mm)))
+                m_el.set("bottom", str(_mm_to_hwpunit(pg.margin_bottom_mm)))
+                m_el.set("header", str(_mm_to_hwpunit(pg.margin_header_mm)))
+                m_el.set("footer", str(_mm_to_hwpunit(pg.margin_footer_mm)))
+            self.section.mark_dirty()
+
+        # Always compute exact printable area from active <hp:pagePr>
+        try:
+            pw = int(page_pr.get("width", "59528"))
+            ph = int(page_pr.get("height", "84186"))
+            m_el = page_pr.find(_hp("margin"))
+            if m_el is not None:
+                ml = int(m_el.get("left", "8504"))
+                mr = int(m_el.get("right", "8504"))
+                mt = int(m_el.get("top", "5668"))
+                mb = int(m_el.get("bottom", "4252"))
+                mh = int(m_el.get("header", "4252"))
+                mf = int(m_el.get("footer", "4252"))
+                self._printable_width = max(15000, pw - ml - mr)
+                self._printable_height = max(20000, ph - mt - mb - mh - mf)
+        except ValueError:
+            pass
+
+    def _ensure_font(self, font_name: str) -> str:
+        """Ensure *font_name* exists in all 7 <hh:fontface> language groups and return its font ID."""
+        clean_name = (font_name or "").strip() or "맑은 고딕"
+        if clean_name in self._font_cache:
+            return self._font_cache[clean_name]
+
+        ffs = self.header.element.find(f".//{_hh('fontfaces')}")
+        if ffs is None:
+            self._font_cache[clean_name] = "0"
+            return "0"
+
+        face_groups = ffs.findall(_hh("fontface"))
+        if not face_groups:
+            self._font_cache[clean_name] = "0"
+            return "0"
+
+        # Check if font already exists in HANGUL (or first) group
+        hangul_grp = next((g for g in face_groups if g.get("lang") == "HANGUL"), face_groups[0])
+        for f_el in hangul_grp.findall(_hh("font")):
+            if (f_el.get("face") or "").strip() == clean_name:
+                fid = f_el.get("id") or "0"
+                self._font_cache[clean_name] = fid
+                return fid
+
+        # Compute next common ID across all 7 language groups
+        max_id = -1
+        for g in face_groups:
+            for f_el in g.findall(_hh("font")):
+                try:
+                    max_id = max(max_id, int(f_el.get("id", "0")))
+                except ValueError:
+                    pass
+        new_id = str(max_id + 1)
+        is_serif = any(k in clean_name for k in ("명조", "바탕", "Batang", "Serif", "Times"))
+        family_type = "FCAT_MYUNGJO" if is_serif else "FCAT_GOTHIC"
+
+        for g in face_groups:
+            f_el = LET.SubElement(
+                g,
+                _hh("font"),
+                {
+                    "id": new_id,
+                    "face": clean_name,
+                    "type": "TTF",
+                    "isEmbedded": "0",
+                },
+            )
+            LET.SubElement(
+                f_el,
+                _hh("typeInfo"),
+                {
+                    "familyType": family_type,
+                    "weight": "6",
+                    "proportion": "4",
+                    "contrast": "0",
+                    "strokeVariation": "1",
+                    "armStyle": "1",
+                    "letterform": "1",
+                    "midline": "1",
+                    "xHeight": "1",
+                },
+            )
+            g.set("fontCnt", str(len(g.findall(_hh("font")))))
+
+        self.header.mark_dirty()
+        self._font_cache[clean_name] = new_id
+        return new_id
+
+    def _ensure_named_style(
+        self,
+        *,
+        name: str,
+        eng_name: str,
+        para_pr_id: str,
+        char_pr_id: str,
+        next_style_id: str | None = None,
+    ) -> str:
+        """Register or update a named <hh:style> in header.xml so Hangul F6 shows it cleanly."""
+        styles_el = self.header.element.find(f".//{_hh('styles')}")
+        if styles_el is None:
+            return "0"
+
+        existing_styles = styles_el.findall(_hh("style"))
+        for st in existing_styles:
+            if (st.get("name") or "").strip() == name:
+                st.set("paraPrIDRef", para_pr_id)
+                st.set("charPrIDRef", char_pr_id)
+                if next_style_id is not None:
+                    st.set("nextStyleIDRef", next_style_id)
+                self.header.mark_dirty()
+                return st.get("id") or "0"
+
+        max_id = -1
+        for st in existing_styles:
+            try:
+                max_id = max(max_id, int(st.get("id", "0")))
+            except ValueError:
+                pass
+        new_id = str(max_id + 1)
+        LET.SubElement(
+            styles_el,
+            _hh("style"),
+            {
+                "id": new_id,
+                "type": "PARA",
+                "name": name,
+                "engName": eng_name or name,
+                "paraPrIDRef": para_pr_id,
+                "charPrIDRef": char_pr_id,
+                "nextStyleIDRef": next_style_id or new_id,
+                "langID": "1042",
+                "lockForm": "0",
+            },
+        )
+        styles_el.set("itemCnt", str(len(styles_el.findall(_hh("style")))))
+        self.header.mark_dirty()
+        return new_id
+
+    def _register_profile_styles(self) -> None:
+        """Create charPr/paraPr and register every StyleProfile style as a real Hangul F6 style."""
+        body_style_id: str | None = None
+        for key, spec in self.profile.all_named_paragraph_styles():
+            font_ref = self._ensure_font(spec.font)
+            char_pr_id = self._ensure_char_pr(
+                height=_pt_to_char_height(spec.size_pt),
+                bold=spec.bold,
+                italic=spec.italic,
+                underline=spec.underline,
+                strike=spec.strike,
+                color=spec.color,
+                font_ref=font_ref,
+                shade=spec.shade_color,
+            )
+            para_pr_id = self._ensure_para_pr(
+                align=spec.align,
+                left_margin=_pt_to_para_case_unit(spec.left_indent_pt),
+                right_margin=_pt_to_para_case_unit(spec.right_indent_pt),
+                first_line_indent=_pt_to_para_case_unit(spec.first_line_indent_pt),
+                prev_space=_pt_to_para_case_unit(spec.space_before_pt),
+                next_space=_pt_to_para_case_unit(spec.space_after_pt),
+                line_spacing=spec.line_spacing,
+                keep_with_next=spec.keep_with_next,
+            )
+            style_id = self._ensure_named_style(
+                name=spec.name,
+                eng_name=spec.eng_name,
+                para_pr_id=para_pr_id,
+                char_pr_id=char_pr_id,
+                next_style_id=body_style_id if key != "body" else None,
+            )
+            if key == "body":
+                body_style_id = style_id
+            self._registered_styles[key] = (style_id, para_pr_id, char_pr_id, font_ref, spec)
 
     # ------------------------------------------------------------------
     # ID & Header Style Management
@@ -431,6 +761,7 @@ class _HwpxBuilder:
         align: str = "JUSTIFY",
         left_margin: int = 0,
         right_margin: int = 0,
+        first_line_indent: int = 0,
         prev_space: int = 0,
         next_space: int = 200,
         line_spacing: int = 160,
@@ -444,6 +775,7 @@ class _HwpxBuilder:
             align,
             left_margin,
             right_margin,
+            first_line_indent,
             prev_space,
             next_space,
             line_spacing,
@@ -495,7 +827,7 @@ class _HwpxBuilder:
                 margin_el = branch.find(_hh("margin"))
                 if margin_el is not None:
                     vals = {
-                        "intent": 0,
+                        "intent": first_line_indent * mult,
                         "left": left_margin * mult,
                         "right": right_margin * mult,
                         "prev": prev_space * mult,
@@ -533,15 +865,15 @@ class _HwpxBuilder:
     # ------------------------------------------------------------------
 
     def _alloc_paragraph(self, para_pr_id: str = "0", style_id: str = "0") -> LET._Element:
-        """Return a fresh <hp:p>, reusing Skeleton's first <hp:p> while preserving <hp:secPr>."""
+        """Return a fresh <hp:p>, reusing first <hp:p> while preserving <hp:secPr> & template <hp:ctrl>."""
         if not self._used_initial_p and self._initial_p is not None:
             self._used_initial_p = True
             p = self._initial_p
             p.set("paraPrIDRef", para_pr_id)
             p.set("styleIDRef", style_id)
-            # Keep ONLY the run(s) holding <hp:secPr>; drop empty <hp:t/> runs & stale linesegarray
+            # Keep ONLY chrome runs (<hp:secPr>, header/footer/pageNum <hp:ctrl>)
             for child in list(p):
-                if child.tag == _hp("run") and child.find(_hp("secPr")) is not None:
+                if self._is_chrome_run(child):
                     continue
                 p.remove(child)
             self.section.mark_dirty()
@@ -562,10 +894,10 @@ class _HwpxBuilder:
         self.section.mark_dirty()
         return p
 
-    @staticmethod
-    def _ensure_paragraph_has_content_run(p_el: LET._Element, default_char_pr_id: str = "0") -> None:
+    @classmethod
+    def _ensure_paragraph_has_content_run(cls, p_el: LET._Element, default_char_pr_id: str = "0") -> None:
         has_content = any(
-            child.tag == _hp("run") and child.find(_hp("secPr")) is None
+            child.tag == _hp("run") and not cls._is_chrome_run(child)
             for child in p_el
         )
         if not has_content:
@@ -1030,6 +1362,83 @@ class _HwpxBuilder:
         elif isinstance(block, HorizontalRuleBlock):
             self._render_hr(indent_left=indent_left)
 
+    def _render_styled_inlines_block(
+        self,
+        inlines: list[InlineNode],
+        *,
+        style_key: str,
+        spec: ParagraphStyleSpec,
+        indent_left: int = 0,
+        quote_border_fill: str | None = None,
+    ) -> None:
+        """Render a heading/paragraph/custom-style block bound to its registered Hangul F6 style."""
+        reg = self._registered_styles.get(style_key)
+        if reg is not None:
+            style_id, base_para_pr, _, font_ref, _ = reg
+        else:
+            style_id = "0"
+            font_ref = self._ensure_font(spec.font)
+            base_para_pr = "0"
+
+        if indent_left == 0 and not quote_border_fill and reg is not None:
+            para_pr = base_para_pr
+        else:
+            para_pr = self._ensure_para_pr(
+                align=spec.align,
+                left_margin=_pt_to_para_case_unit(spec.left_indent_pt) + indent_left,
+                right_margin=_pt_to_para_case_unit(spec.right_indent_pt),
+                first_line_indent=_pt_to_para_case_unit(spec.first_line_indent_pt),
+                prev_space=_pt_to_para_case_unit(spec.space_before_pt),
+                next_space=_pt_to_para_case_unit(spec.space_after_pt),
+                line_spacing=spec.line_spacing,
+                border_fill_id=quote_border_fill or "2",
+                keep_with_next=spec.keep_with_next,
+                connect_border=bool(quote_border_fill),
+                border_offset_lr=400 if quote_border_fill else 0,
+                border_offset_tb=150 if quote_border_fill else 0,
+            )
+
+        p = self._alloc_paragraph(para_pr_id=para_pr, style_id=style_id)
+        self._append_inlines(
+            p,
+            inlines,
+            new_para_fn=lambda: self._alloc_paragraph(para_pr_id=para_pr, style_id=style_id),
+            base_height=_pt_to_char_height(spec.size_pt),
+            base_color="#334155" if (quote_border_fill and style_key == "body") else spec.color,
+            base_font_ref=font_ref,
+            force_bold=spec.bold,
+            force_italic=spec.italic,
+            max_inline_width=max(10000, self._printable_width - indent_left * 2),
+        )
+
+    def _render_caption_paragraph(
+        self,
+        caption_text: str,
+        *,
+        style_key: str,
+        indent_left: int = 0,
+    ) -> None:
+        reg = self._registered_styles.get(style_key)
+        if reg is not None:
+            style_id, base_para_pr, char_pr_id, _, spec = reg
+            para_pr = (
+                base_para_pr
+                if indent_left == 0
+                else self._ensure_para_pr(
+                    align=spec.align,
+                    left_margin=_pt_to_para_case_unit(spec.left_indent_pt) + indent_left,
+                    prev_space=_pt_to_para_case_unit(spec.space_before_pt),
+                    next_space=_pt_to_para_case_unit(spec.space_after_pt),
+                    line_spacing=spec.line_spacing,
+                    keep_with_next=spec.keep_with_next,
+                )
+            )
+            p = self._alloc_paragraph(para_pr_id=para_pr, style_id=style_id)
+            self._append_text_run(p, caption_text, char_pr_id)
+        else:
+            p = self._alloc_paragraph(para_pr_id="0", style_id="0")
+            self._append_text_run(p, caption_text, "0")
+
     def _render_heading(
         self,
         block: HeadingBlock,
@@ -1037,30 +1446,14 @@ class _HwpxBuilder:
         indent_left: int = 0,
         quote_border_fill: str | None = None,
     ) -> None:
-        lvl = max(1, min(6, block.level))
-        height, color, prev_sp, next_sp = _HEADING_SPECS[lvl]
-        para_pr = self._ensure_para_pr(
-            align="LEFT",
-            left_margin=indent_left,
-            prev_space=prev_sp,
-            next_space=next_sp,
-            line_spacing=140,
-            border_fill_id=quote_border_fill or "2",
-            keep_with_next=True,
-            connect_border=bool(quote_border_fill),
-            border_offset_lr=400 if quote_border_fill else 0,
-            border_offset_tb=150 if quote_border_fill else 0,
-        )
-        p = self._alloc_paragraph(para_pr_id=para_pr)
-        self._append_inlines(
-            p,
+        plain = _inlines_plain_text(block.inlines)
+        style_key, spec = self.profile.resolve_heading(plain, block.level, block.style_name)
+        self._render_styled_inlines_block(
             block.inlines,
-            new_para_fn=lambda: self._alloc_paragraph(para_pr_id=para_pr),
-            base_height=height,
-            base_color=color,
-            base_font_ref="0",
-            force_bold=True,
-            max_inline_width=max(10000, A4_PRINTABLE_WIDTH - indent_left * 2),
+            style_key=style_key,
+            spec=spec,
+            indent_left=indent_left,
+            quote_border_fill=quote_border_fill,
         )
 
     def _render_paragraph(
@@ -1070,26 +1463,14 @@ class _HwpxBuilder:
         indent_left: int = 0,
         quote_border_fill: str | None = None,
     ) -> None:
-        para_pr = self._ensure_para_pr(
-            align="JUSTIFY",
-            left_margin=indent_left,
-            prev_space=0,
-            next_space=240,
-            line_spacing=160,
-            border_fill_id=quote_border_fill or "2",
-            connect_border=bool(quote_border_fill),
-            border_offset_lr=400 if quote_border_fill else 0,
-            border_offset_tb=150 if quote_border_fill else 0,
-        )
-        p = self._alloc_paragraph(para_pr_id=para_pr)
-        self._append_inlines(
-            p,
+        plain = _inlines_plain_text(block.inlines)
+        style_key, spec = self.profile.resolve_paragraph(plain, block.style_name)
+        self._render_styled_inlines_block(
             block.inlines,
-            new_para_fn=lambda: self._alloc_paragraph(para_pr_id=para_pr),
-            base_height=1000,
-            base_color="#334155" if quote_border_fill else "#000000",
-            base_font_ref="1",
-            max_inline_width=max(10000, A4_PRINTABLE_WIDTH - indent_left * 2),
+            style_key=style_key,
+            spec=spec,
+            indent_left=indent_left,
+            quote_border_fill=quote_border_fill,
         )
 
     def _render_display_math(
@@ -1136,14 +1517,23 @@ class _HwpxBuilder:
         if num_rows == 0 or num_cols == 0:
             return
 
-        col_widths = _compute_column_widths(block, num_cols, A4_PRINTABLE_WIDTH)
+        ts = self.profile.table
+        self._table_counter += 1
+        cap_text = self.profile.format_caption("table", block.caption, self._table_counter)
+
+        # Render table caption ABOVE table if configured
+        if cap_text and ts.caption_position == "top":
+            self._render_caption_paragraph(cap_text, style_key="table_caption")
+
+        table_width = self._printable_width
+        col_widths = _compute_column_widths(block, num_cols, table_width)
         row_height = 2000
         table_height = row_height * num_rows
 
         tbl_para_pr = self._ensure_para_pr(
             align="LEFT",
-            prev_space=240,
-            next_space=280,
+            prev_space=80 if (cap_text and ts.caption_position == "top") else 240,
+            next_space=80 if (cap_text and ts.caption_position == "bottom") else 280,
             line_spacing=130,
         )
 
@@ -1154,7 +1544,7 @@ class _HwpxBuilder:
             tbl = first_para_wrapper.add_table(
                 num_rows,
                 num_cols,
-                width=A4_PRINTABLE_WIDTH,
+                width=table_width,
                 height=table_height,
                 border_fill_id_ref=self._table_body_bf,
             )
@@ -1162,26 +1552,27 @@ class _HwpxBuilder:
             tbl = self.doc.add_table(
                 num_rows,
                 num_cols,
-                width=A4_PRINTABLE_WIDTH,
+                width=table_width,
                 height=table_height,
                 border_fill_id_ref=self._table_body_bf,
                 para_pr_id_ref=tbl_para_pr,
             )
 
         tbl_el = tbl.element
-        # Assign monotonic unique object ID
         tbl_el.set("id", self._next_obj_id())
         tbl_el.set("repeatHeader", "1" if has_header else "0")
 
-        # Update table <hp:sz>
         tbl_sz = tbl_el.find(_hp("sz"))
         if tbl_sz is not None:
-            tbl_sz.set("width", str(A4_PRINTABLE_WIDTH))
+            tbl_sz.set("width", str(table_width))
             tbl_sz.set("height", str(table_height))
 
-        # Populate every <hp:tr>/<hp:tc> with rich inline content (including native <hp:equation>)
         tr_elements = tbl_el.findall(_hp("tr"))
         align_map = {"left": "LEFT", "center": "CENTER", "right": "RIGHT"}
+        hdr_font_ref = self._ensure_font(ts.header_font)
+        body_font_ref = self._ensure_font(ts.font)
+        hdr_height = _pt_to_char_height(ts.header_size_pt)
+        body_height = _pt_to_char_height(ts.size_pt)
 
         for ri, (is_hdr_row, row_cells) in enumerate(all_rows):
             if ri >= len(tr_elements):
@@ -1195,16 +1586,25 @@ class _HwpxBuilder:
 
                 cell = row_cells[ci] if ci < len(row_cells) else TableCell()
                 is_header = is_hdr_row or cell.is_header
-                col_align = (
-                    block.alignments[ci]
-                    if ci < len(block.alignments)
-                    else cell.align
-                )
-                hwp_align = align_map.get(col_align, "LEFT")
+                if is_header:
+                    hwp_align = ts.header_align
+                else:
+                    col_align = (
+                        block.alignments[ci]
+                        if ci < len(block.alignments)
+                        else cell.align
+                    )
+                    # Respect explicit markdown center/right alignment; otherwise use profile body_align
+                    hwp_align = align_map[col_align] if col_align in ("center", "right") else ts.body_align
 
                 tc.set("header", "1" if is_header else "0")
                 tc.set("hasMargin", "1")
-                tc.set("borderFillIDRef", self._table_header_bf if is_header else self._table_body_bf)
+                if is_header:
+                    bf_id = self._table_header_bf
+                else:
+                    data_idx = ri - (1 if has_header else 0)
+                    bf_id = self._table_stripe_bf if (data_idx % 2 == 1) else self._table_body_bf
+                tc.set("borderFillIDRef", bf_id)
 
                 cell_sz = tc.find(_hp("cellSz"))
                 if cell_sz is not None:
@@ -1229,7 +1629,6 @@ class _HwpxBuilder:
                     line_spacing=135,
                 )
 
-                # Clear default empty paragraph inside <hp:subList>
                 for old_p in list(sublist.findall(_hp("p"))):
                     sublist.remove(old_p)
 
@@ -1252,68 +1651,78 @@ class _HwpxBuilder:
                     first_cell_p,
                     cell.inlines,
                     new_para_fn=make_cell_p,
-                    base_height=950,
-                    base_color="#0F172A" if is_header else "#000000",
-                    base_font_ref="0" if is_header else "1",
-                    force_bold=is_header,
+                    base_height=hdr_height if is_header else body_height,
+                    base_color=ts.header_color if is_header else ts.body_color,
+                    base_font_ref=hdr_font_ref if is_header else body_font_ref,
+                    force_bold=ts.header_bold if is_header else False,
                     max_inline_width=max(2000, cell_w - 640),
                 )
 
         self.section.mark_dirty()
 
+        # Render table caption BELOW table if configured
+        if cap_text and ts.caption_position == "bottom":
+            self._render_caption_paragraph(cap_text, style_key="table_caption")
+
     def _render_image(self, block: ImageBlock, *, indent_left: int = 0) -> None:
+        fs = self.profile.figure
+        self._figure_counter += 1
+        raw_cap = (block.caption or block.alt or "").strip()
+        cap_text = self.profile.format_caption("figure", raw_cap, self._figure_counter)
+
         loaded = _load_image_for_hwpx(block.resolved_path, block.src)
         if loaded is None:
             para_pr = self._ensure_para_pr(
-                align="CENTER",
+                align=fs.align,
                 left_margin=indent_left,
                 prev_space=200,
                 next_space=200,
                 line_spacing=140,
             )
             p = self._alloc_paragraph(para_pr_id=para_pr)
-            cid = self._ensure_char_pr(height=950, italic=True, color="#64748B", font_ref="1")
+            body_font_ref = self._ensure_font(self.profile.body.font)
+            cid = self._ensure_char_pr(height=950, italic=True, color="#64748B", font_ref=body_font_ref)
             self._append_text_run(p, f"[Image not found: {block.src}]", cid)
             return
+
+        # Render figure caption ABOVE image if configured
+        if cap_text and fs.caption_position == "top":
+            self._render_caption_paragraph(cap_text, style_key="figure_caption", indent_left=indent_left)
 
         img_bytes, fmt, px_w, px_h, dpi_x, dpi_y = loaded
         bin_id = self._embed_image(img_bytes, fmt)
 
-        max_w = max(8000, A4_PRINTABLE_WIDTH - indent_left * 2)
+        prof_max_w = _mm_to_hwpunit(fs.max_width_mm)
+        prof_max_h = _mm_to_hwpunit(fs.max_height_mm)
+        max_w = min(prof_max_w, max(8000, self._printable_width - indent_left * 2))
+        max_h = min(prof_max_h, self._printable_height)
+
         pic_el = self._build_pic_element(
             bin_id,
             px_w,
             px_h,
             dpi_x=dpi_x,
             dpi_y=dpi_y,
-            max_width=min(max_w, A4_PRINTABLE_WIDTH),
-            max_height=A4_PRINTABLE_HEIGHT,
+            max_width=max_w,
+            max_height=max_h,
         )
 
         img_para_pr = self._ensure_para_pr(
-            align="CENTER",
+            align=fs.align,
             left_margin=indent_left,
-            prev_space=280,
-            next_space=120 if (block.caption or block.alt) else 280,
+            prev_space=100 if (cap_text and fs.caption_position == "top") else 240,
+            next_space=100 if (cap_text and fs.caption_position == "bottom") else 240,
             line_spacing=120,
+            keep_with_next=bool(cap_text and fs.caption_position == "bottom"),
         )
         p = self._alloc_paragraph(para_pr_id=img_para_pr)
         run = LET.SubElement(p, _hp("run"), {"charPrIDRef": "0"})
         run.append(pic_el)
         self.section.mark_dirty()
 
-        caption_text = (block.caption or block.alt or "").strip()
-        if caption_text:
-            cap_para_pr = self._ensure_para_pr(
-                align="CENTER",
-                left_margin=indent_left,
-                prev_space=60,
-                next_space=280,
-                line_spacing=140,
-            )
-            cp = self._alloc_paragraph(para_pr_id=cap_para_pr)
-            cap_cid = self._ensure_char_pr(height=900, italic=True, color="#475569", font_ref="0")
-            self._append_text_run(cp, caption_text, cap_cid)
+        # Render figure caption BELOW image if configured
+        if cap_text and fs.caption_position == "bottom":
+            self._render_caption_paragraph(cap_text, style_key="figure_caption", indent_left=indent_left)
 
     def _render_list(
         self,
@@ -1323,43 +1732,49 @@ class _HwpxBuilder:
         base_indent: int = 0,
         quote_border_fill: str | None = None,
     ) -> None:
+        body_spec = self.profile.body
+        body_reg = self._registered_styles.get("body")
+        body_style_id = body_reg[0] if body_reg is not None else "0"
+        body_font_ref = self._ensure_font(body_spec.font)
+        body_height = _pt_to_char_height(body_spec.size_pt)
+
         item_indent = base_indent + 800 + depth * 900
         bullet_prefix = BULLET_MARKERS[depth % len(BULLET_MARKERS)]
 
         para_pr = self._ensure_para_pr(
-            align="JUSTIFY",
+            align=body_spec.align,
             left_margin=item_indent,
             prev_space=60,
             next_space=140,
-            line_spacing=155,
+            line_spacing=body_spec.line_spacing,
             border_fill_id=quote_border_fill or "2",
             connect_border=bool(quote_border_fill),
             border_offset_lr=400 if quote_border_fill else 0,
             border_offset_tb=100 if quote_border_fill else 0,
         )
         marker_cid = self._ensure_char_pr(
-            height=1000,
+            height=body_height,
             bold=block.ordered,
-            color="#1F4E79" if block.ordered else "#334155",
-            font_ref="0",
+            color="#1F4E79" if block.ordered else body_spec.color,
+            font_ref=body_font_ref,
         )
 
         for idx, item in enumerate(block.items):
             marker = f"{block.start + idx}. " if block.ordered else bullet_prefix
             if item.inlines:
-                p = self._alloc_paragraph(para_pr_id=para_pr)
+                p = self._alloc_paragraph(para_pr_id=para_pr, style_id=body_style_id)
                 self._append_text_run(p, marker, marker_cid)
                 self._append_inlines(
                     p,
                     item.inlines,
-                    new_para_fn=lambda: self._alloc_paragraph(para_pr_id=para_pr),
-                    base_height=1000,
-                    base_color="#334155" if quote_border_fill else "#000000",
-                    base_font_ref="1",
-                    max_inline_width=max(10000, A4_PRINTABLE_WIDTH - item_indent * 2),
+                    new_para_fn=lambda: self._alloc_paragraph(para_pr_id=para_pr, style_id=body_style_id),
+                    base_height=body_height,
+                    base_color="#334155" if quote_border_fill else body_spec.color,
+                    base_font_ref=body_font_ref,
+                    max_inline_width=max(10000, self._printable_width - item_indent * 2),
                 )
             elif not item.children:
-                p = self._alloc_paragraph(para_pr_id=para_pr)
+                p = self._alloc_paragraph(para_pr_id=para_pr, style_id=body_style_id)
                 self._append_text_run(p, marker, marker_cid)
 
             for child in item.children:
@@ -1481,6 +1896,8 @@ def export_hwpx(
     output_path: str | Path,
     *,
     eq_mode: Literal["native", "image"] = "native",
+    style_profile: StyleProfile | None = None,
+    template_path: str | Path | None = None,
 ) -> Path:
     """Export a ``DocumentIR`` instance to a validated Hancom HWPX file.
 
@@ -1489,6 +1906,9 @@ def export_hwpx(
         output_path: Destination ``.hwpx`` file path.
         eq_mode: ``"native"`` for editable Hancom ``<hp:equation>`` objects (default)
             or ``"image"`` for high-DPI transparent PNG equations with native fallback.
+        style_profile: Optional ``StyleProfile`` controlling the 6 core styles,
+            extensible ``custom_styles``, heading classification, and caption placement.
+        template_path: Optional base ``.hwpx`` template path (Stage 2 hook).
 
     Returns:
         Resolved ``Path`` of the written ``.hwpx`` file.
@@ -1496,7 +1916,8 @@ def export_hwpx(
     out = Path(output_path).resolve()
     out.parent.mkdir(parents=True, exist_ok=True)
 
-    builder = _HwpxBuilder(eq_mode=eq_mode)
+    tpl = Path(template_path).resolve() if template_path else None
+    builder = _HwpxBuilder(eq_mode=eq_mode, style_profile=style_profile, template_path=tpl)
     doc = builder.build(doc_ir)
     doc.save_to_path(out)
     return out

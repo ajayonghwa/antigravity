@@ -1,4 +1,4 @@
-"""Markdown + LaTeX math + GFM table + image parser producing DocumentIR."""
+"""Markdown + LaTeX math + GFM table + image + style/caption directive parser."""
 
 from __future__ import annotations
 
@@ -30,26 +30,21 @@ from .ir import (
     TextRun,
 )
 
-# Frontmatter YAML regex (minimal key: value extraction without PyYAML dependency)
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n(.*?)\n---\s*\n", re.DOTALL)
-
-# Block display math: $$ ... $$ or \[ ... \] on standalone lines or paragraphs
-_BLOCK_MATH_DOLLAR_RE = re.compile(
-    r"(?m)^([ \t]*)\$\$(.*?)\$\$[ \t]*$"
-)
-_BLOCK_MATH_MULTI_RE = re.compile(
-    r"(?m)^[ \t]*\$\$[ \t]*\n(.*?)\n[ \t]*\$\$[ \t]*$",
-    re.DOTALL,
-)
-_BLOCK_MATH_BRACKET_RE = re.compile(
-    r"(?m)^[ \t]*\\\[[ \t]*\n?(.*?)\n?[ \t]*\\\][ \t]*$",
-    re.DOTALL,
-)
-
-# GitHub-style callout prefix e.g. [!NOTE]
 _CALLOUT_RE = re.compile(r"^\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*", re.IGNORECASE)
 
-# Placeholder tokens for math extracted before markdown-it parsing
+# HTML comment directives: <!-- style: 스타일명 --> and <!-- caption: 캡션 텍스트 -->
+_STYLE_COMMENT_RE = re.compile(r"^\s*<!--\s*style\s*:\s*(.+?)\s*-->\s*$", re.IGNORECASE)
+_CAPTION_COMMENT_RE = re.compile(r"^\s*<!--\s*caption\s*:\s*(.+?)\s*-->\s*$", re.IGNORECASE)
+
+# Natural Korean/English table caption lines placed right above or below a table
+_TABLE_CAPTION_LINE_RE = re.compile(
+    r"^\s*(?:[<\[(\s]*)(?:표|Table|TABLE)\s*(?:\d+(?:[.\-]\d+)*)?\s*(?:[>\])\.:\-]*)\s*(.*)$"
+)
+_FIGURE_CAPTION_LINE_RE = re.compile(
+    r"^\s*(?:[<\[(\s]*)(?:그림|Fig\.?|Figure|FIGURE)\s*(?:\d+(?:[.\-]\d+)*)?\s*(?:[>\])\.:\-]*)\s*(.*)$"
+)
+
 _DISPLAY_MATH_PREFIX = "MDMATHDISPLAYTOKEN"
 _INLINE_MATH_PREFIX = "MDMATHINLINETOKEN"
 _PLACEHOLDER_RE = re.compile(r"(MDMATHDISPLAYTOKEN|MDMATHINLINETOKEN)(\d+)END")
@@ -68,11 +63,7 @@ def _extract_frontmatter(text: str) -> tuple[dict[str, str], str]:
 
 
 def _protect_math(md_text: str) -> tuple[str, list[str], list[str]]:
-    """Replace LaTeX math outside code fences/spans with safe alphanumeric placeholders.
-
-    This prevents markdown-it from mangling underscores (`_`), asterisks (`*`),
-    and backslashes (`\\`) inside LaTeX formulas, including inside table cells and lists.
-    """
+    """Replace LaTeX math outside code fences/spans with safe alphanumeric placeholders."""
     display_store: list[str] = []
     inline_store: list[str] = []
 
@@ -98,7 +89,6 @@ def _protect_math(md_text: str) -> tuple[str, list[str], list[str]]:
         line = lines[i]
         stripped = line.lstrip(" ")
 
-        # Track fenced code blocks (``` or ~~~)
         if not in_fence:
             fm = re.match(r"^(`{3,}|~{3,})", stripped)
             if fm:
@@ -115,7 +105,6 @@ def _protect_math(md_text: str) -> tuple[str, list[str], list[str]]:
             i += 1
             continue
 
-        # Multi-line $$ ... $$ block (possibly indented inside a list item)
         dm_open = re.match(r"^([ \t]*)\$\$[ \t]*\r?\n?$", line)
         if dm_open:
             indent = dm_open.group(1)
@@ -134,7 +123,6 @@ def _protect_math(md_text: str) -> tuple[str, list[str], list[str]]:
                 i = j + 1
                 continue
 
-        # Single-line $$ ... $$ on its own line (with optional list indentation)
         dm_single = re.match(r"^([ \t]*)\$\$(.+?)\$\$[ \t]*\r?\n?$", line)
         if dm_single and "$$" not in dm_single.group(2):
             indent = dm_single.group(1)
@@ -143,7 +131,6 @@ def _protect_math(md_text: str) -> tuple[str, list[str], list[str]]:
             i += 1
             continue
 
-        # Single or multi-line \[ ... \]
         bm_open = re.match(r"^([ \t]*)\\\[[ \t]*\r?\n?$", line)
         if bm_open:
             indent = bm_open.group(1)
@@ -162,32 +149,22 @@ def _protect_math(md_text: str) -> tuple[str, list[str], list[str]]:
                 i = j + 1
                 continue
 
-        # Process inline math on this line while respecting inline `code` spans
         out_lines.append(_protect_inline_math_in_line(line, add_inline, add_display))
         i += 1
 
     return "".join(out_lines), display_store, inline_store
 
 
-def _protect_inline_math_in_line(
-    line: str,
-    add_inline,
-    add_display,
-) -> str:
-    """Protect inline $...$, \\(...\\), and inline $$...$$ while skipping `code` spans."""
+def _protect_inline_math_in_line(line: str, add_inline, add_display) -> str:
     res: list[str] = []
     i = 0
     n = len(line)
     while i < n:
         ch = line[i]
-
-        # Skip escaped dollar \$
         if ch == "\\" and i + 1 < n and line[i + 1] == "$":
             res.append("\\$")
             i += 2
             continue
-
-        # Skip inline code span `...` (or ``...``)
         if ch == "`":
             ticks = 1
             while i + ticks < n and line[i + ticks] == "`":
@@ -200,38 +177,26 @@ def _protect_inline_math_in_line(
             res.append(line[i : i + ticks])
             i += ticks
             continue
-
-        # Inline \( ... \)
         if ch == "\\" and i + 1 < n and line[i + 1] == "(":
             end = line.find("\\)", i + 2)
             if end != -1:
-                content = line[i + 2 : end]
-                res.append(add_inline(content))
+                res.append(add_inline(line[i + 2 : end]))
                 i = end + 2
                 continue
-
-        # Inline $$ ... $$ inside a paragraph/cell
         if ch == "$" and i + 1 < n and line[i + 1] == "$":
             end = line.find("$$", i + 2)
             if end != -1 and end > i + 2:
-                content = line[i + 2 : end]
-                res.append(add_display(content))
+                res.append(add_display(line[i + 2 : end]))
                 i = end + 2
                 continue
-
-        # Inline $ ... $
         if ch == "$":
-            # Do not open math if immediately followed by whitespace or another $
             if i + 1 < n and line[i + 1] not in (" ", "\t", "\n", "\r", "$"):
-                # Scan for unescaped closing $
                 j = i + 1
                 while j < n:
                     if line[j] == "\\" and j + 1 < n:
                         j += 2
                         continue
                     if line[j] == "$":
-                        # Closing $ should not be preceded by space (Pandoc/KaTeX rule)
-                        # and should not be immediately followed by a digit (currency like $5 and $10)
                         prev_ch = line[j - 1]
                         next_ch = line[j + 1] if j + 1 < n else ""
                         if prev_ch not in (" ", "\t") and not next_ch.isdigit():
@@ -240,7 +205,6 @@ def _protect_inline_math_in_line(
                                 res.append(add_inline(content))
                                 i = j + 1
                                 break
-                        # Otherwise keep scanning or abort
                         j += 1
                         continue
                     j += 1
@@ -248,11 +212,97 @@ def _protect_inline_math_in_line(
                     res.append("$")
                     i += 1
                 continue
-
         res.append(ch)
         i += 1
-
     return "".join(res)
+
+
+def _inlines_plain(inlines: list[InlineNode]) -> str:
+    out: list[str] = []
+    for n in inlines:
+        if isinstance(n, TextRun):
+            out.append(n.text)
+        elif isinstance(n, InlineMath):
+            out.append(f"${n.latex}$")
+        elif isinstance(n, LineBreak):
+            out.append(" ")
+    return "".join(out).strip()
+
+
+def _is_standalone_caption_para(block: BlockNode, kind: Literal["table", "figure"]) -> str | None:
+    """Return raw caption string if *block* is a short standalone Table/Figure caption paragraph."""
+    if not isinstance(block, ParagraphBlock) or not block.inlines or block.style_name:
+        return None
+    if any(isinstance(n, InlineImage) for n in block.inlines):
+        return None
+    txt = _inlines_plain(block.inlines)
+    if not txt or len(txt) > 140 or "\n" in txt:
+        return None
+    pattern = _TABLE_CAPTION_LINE_RE if kind == "table" else _FIGURE_CAPTION_LINE_RE
+    m = pattern.match(txt)
+    if not m:
+        return None
+    # Require either a number or delimiter/punctuation after 표/Table/그림/Figure so normal prose
+    # like "표에서 알 수 있듯이..." is NOT falsely treated as a caption!
+    if re.match(
+        r"^\s*(?:[<\[(]\s*)?(?:표|Table|TABLE|그림|Fig\.?|Figure|FIGURE)\s*(?:\d+(?:[.\-]\d+)*|[>\]\):\-])",
+        txt,
+    ):
+        return txt
+    return None
+
+
+def _attach_adjacent_captions(blocks: list[BlockNode]) -> list[BlockNode]:
+    """Absorb adjacent standalone caption paragraphs into TableBlock.caption / ImageBlock.caption."""
+    out: list[BlockNode] = []
+    i = 0
+    n = len(blocks)
+    while i < n:
+        b = blocks[i]
+        # Recurse into blockquotes and list children
+        if isinstance(b, BlockQuoteBlock):
+            b.blocks = _attach_adjacent_captions(b.blocks)
+        elif isinstance(b, ListBlock):
+            for it in b.items:
+                if it.children:
+                    it.children = _attach_adjacent_captions(it.children)
+
+        # Case 1: Caption paragraph immediately BEFORE a TableBlock (or ImageBlock without caption)
+        if i + 1 < n and isinstance(blocks[i + 1], TableBlock) and not blocks[i + 1].caption:
+            cap = _is_standalone_caption_para(b, "table")
+            if cap is not None:
+                blocks[i + 1].caption = cap
+                i += 1
+                continue
+
+        if i + 1 < n and isinstance(blocks[i + 1], ImageBlock) and not blocks[i + 1].caption:
+            cap = _is_standalone_caption_para(b, "figure")
+            if cap is not None:
+                blocks[i + 1].caption = cap
+                i += 1
+                continue
+
+        # Case 2: TableBlock (without caption) followed immediately by a Table caption paragraph
+        if isinstance(b, TableBlock) and not b.caption and i + 1 < n:
+            cap = _is_standalone_caption_para(blocks[i + 1], "table")
+            if cap is not None:
+                b.caption = cap
+                out.append(b)
+                i += 2
+                continue
+
+        # Case 3: ImageBlock (without caption) followed immediately by a Figure caption paragraph
+        if isinstance(b, ImageBlock) and not b.caption and i + 1 < n:
+            cap = _is_standalone_caption_para(blocks[i + 1], "figure")
+            if cap is not None:
+                b.caption = cap
+                out.append(b)
+                i += 2
+                continue
+
+        out.append(b)
+        i += 1
+    return out
 
 
 class _IRBuilder:
@@ -334,7 +384,6 @@ class _IRBuilder:
                     if re.match(r"^<br\s*/?>$", text.strip(), re.IGNORECASE):
                         nodes.append(LineBreak(hard=True))
                         continue
-                    # Strip simple HTML inline tags like <sup>, <sub>, <span>
                     text = re.sub(r"<[^>]+>", "", text)
                     if not text:
                         continue
@@ -391,37 +440,77 @@ class _IRBuilder:
         if end is None:
             end = len(tokens)
         blocks: list[BlockNode] = []
+        pending_style: str | None = None
+        pending_caption: str | None = None
+
+        def apply_pending(blk: BlockNode) -> BlockNode:
+            nonlocal pending_style, pending_caption
+            if pending_style is not None:
+                blk.style_name = pending_style
+                pending_style = None
+            if pending_caption is not None:
+                if isinstance(blk, (TableBlock, ImageBlock)):
+                    blk.caption = pending_caption
+                pending_caption = None
+            return blk
+
         i = start
         while i < end:
             tok = tokens[i]
             t = tok.type
 
+            if t == "html_block":
+                content = tok.content.strip()
+                sm = _STYLE_COMMENT_RE.match(content)
+                if sm:
+                    pending_style = sm.group(1).strip()
+                    i += 1
+                    continue
+                cm = _CAPTION_COMMENT_RE.match(content)
+                if cm:
+                    pending_caption = cm.group(1).strip()
+                    i += 1
+                    continue
+                i += 1
+                continue
+
             if t == "heading_open":
                 level = int(tok.tag[1]) if len(tok.tag) > 1 and tok.tag[1].isdigit() else 1
                 inlines = self.parse_inlines(tokens[i + 1]) if i + 1 < end else []
-                blocks.append(HeadingBlock(level=level, inlines=inlines))
-                i += 3  # heading_open, inline, heading_close
+                blocks.append(apply_pending(HeadingBlock(level=level, inlines=inlines)))
+                i += 3
                 continue
 
             if t == "paragraph_open":
                 inline_tok = tokens[i + 1] if i + 1 < end else None
                 if inline_tok is not None:
                     raw = inline_tok.content.strip()
-                    # Standalone display math block
-                    dm = re.fullmatch(rf"{_DISPLAY_MATH_PREFIX}(\d+)END", raw)
-                    if dm:
-                        blocks.append(DisplayMathBlock(latex=self.display_store[int(dm.group(1))]))
+                    # Check inline comment directives if markdown-it wrapped them in a paragraph
+                    sm = _STYLE_COMMENT_RE.match(raw)
+                    if sm:
+                        pending_style = sm.group(1).strip()
+                        i += 3
+                        continue
+                    cm = _CAPTION_COMMENT_RE.match(raw)
+                    if cm:
+                        pending_caption = cm.group(1).strip()
                         i += 3
                         continue
 
-                    # Paragraph that contains embedded display math tokens mixed with text
+                    dm = re.fullmatch(rf"{_DISPLAY_MATH_PREFIX}(\d+)END", raw)
+                    if dm:
+                        blocks.append(apply_pending(DisplayMathBlock(latex=self.display_store[int(dm.group(1))])))
+                        i += 3
+                        continue
+
                     if _DISPLAY_MATH_PREFIX in raw:
-                        blocks.extend(self._split_paragraph_with_display_math(inline_tok))
+                        split_blks = self._split_paragraph_with_display_math(inline_tok)
+                        for idx_s, sb in enumerate(split_blks):
+                            blocks.append(apply_pending(sb) if idx_s == 0 else sb)
                         i += 3
                         continue
 
                     inlines = self.parse_inlines(inline_tok)
-                    # Standalone image paragraph -> ImageBlock
                     meaningful = [
                         n for n in inlines
                         if not (isinstance(n, TextRun) and not n.text.strip())
@@ -429,27 +518,29 @@ class _IRBuilder:
                     if len(meaningful) == 1 and isinstance(meaningful[0], InlineImage):
                         img = meaningful[0]
                         blocks.append(
-                            ImageBlock(
-                                src=img.src,
-                                alt=img.alt,
-                                caption=img.alt,
-                                resolved_path=img.resolved_path,
+                            apply_pending(
+                                ImageBlock(
+                                    src=img.src,
+                                    alt=img.alt,
+                                    caption=img.alt,
+                                    resolved_path=img.resolved_path,
+                                )
                             )
                         )
                     elif inlines:
-                        blocks.append(ParagraphBlock(inlines=inlines))
+                        blocks.append(apply_pending(ParagraphBlock(inlines=inlines)))
                 i += 3
                 continue
 
             if t in ("fence", "code_block"):
                 lang = (tok.info or "").strip().split()[0] if tok.info else ""
                 code_text = tok.content.rstrip("\n")
-                blocks.append(CodeBlock(code=code_text, language=lang))
+                blocks.append(apply_pending(CodeBlock(code=code_text, language=lang)))
                 i += 1
                 continue
 
             if t == "hr":
-                blocks.append(HorizontalRuleBlock())
+                blocks.append(apply_pending(HorizontalRuleBlock()))
                 i += 1
                 continue
 
@@ -470,7 +561,7 @@ class _IRBuilder:
                                 inner[0].inlines.pop(0)
                                 if inner[0].inlines and isinstance(inner[0].inlines[0], LineBreak):
                                     inner[0].inlines.pop(0)
-                blocks.append(BlockQuoteBlock(blocks=inner, callout_type=callout_type))
+                blocks.append(apply_pending(BlockQuoteBlock(blocks=inner, callout_type=callout_type)))
                 i = close_idx + 1
                 continue
 
@@ -480,13 +571,13 @@ class _IRBuilder:
                 close_idx = self._find_matching_close(tokens, i, t, close_type)
                 start_num = int(tok.attrGet("start") or 1)
                 items = self._parse_list_items(tokens, i + 1, close_idx)
-                blocks.append(ListBlock(ordered=ordered, start=start_num, items=items))
+                blocks.append(apply_pending(ListBlock(ordered=ordered, start=start_num, items=items)))
                 i = close_idx + 1
                 continue
 
             if t == "table_open":
                 close_idx = self._find_matching_close(tokens, i, "table_open", "table_close")
-                blocks.append(self._parse_table(tokens, i + 1, close_idx))
+                blocks.append(apply_pending(self._parse_table(tokens, i + 1, close_idx)))
                 i = close_idx + 1
                 continue
 
@@ -494,13 +585,11 @@ class _IRBuilder:
         return blocks
 
     def _split_paragraph_with_display_math(self, inline_tok: Token) -> list[BlockNode]:
-        """Split a paragraph that mixes text lines and standalone display math tokens."""
         result: list[BlockNode] = []
         current_inlines: list[InlineNode] = []
 
         def flush_para() -> None:
             nonlocal current_inlines
-            # Trim leading/trailing softbreaks
             while current_inlines and isinstance(current_inlines[0], LineBreak):
                 current_inlines.pop(0)
             while current_inlines and isinstance(current_inlines[-1], LineBreak):
@@ -513,7 +602,6 @@ class _IRBuilder:
                     result.append(ParagraphBlock(inlines=current_inlines))
             current_inlines = []
 
-        # Walk child tokens so we preserve formatting on non-math segments
         bold = italic = strike = False
         link_url: str | None = None
         for tok in inline_tok.children or []:
@@ -627,7 +715,7 @@ class _IRBuilder:
                 current_row.append(
                     TableCell(inlines=cell_inlines, align=align, is_header=in_head)
                 )
-                i += 3  # th_open, inline, th_close
+                i += 3
                 continue
             i += 1
 
@@ -652,7 +740,7 @@ def parse_markdown(
     source_path: Path | str | None = None,
     base_dir: Path | str | None = None,
 ) -> DocumentIR:
-    """Parse Markdown text (with LaTeX equations, GFM tables, images) into DocumentIR."""
+    """Parse Markdown text (with LaTeX equations, GFM tables, images, style/caption directives)."""
     src_path = Path(source_path).resolve() if source_path else None
     b_dir = Path(base_dir).resolve() if base_dir else (src_path.parent if src_path else Path.cwd())
 
@@ -665,7 +753,7 @@ def parse_markdown(
 
     tokens = md.parse(protected)
     builder = _IRBuilder(display_store, inline_store, b_dir)
-    blocks = builder.build_blocks(tokens)
+    blocks = _attach_adjacent_captions(builder.build_blocks(tokens))
 
     title = metadata.get("title", "")
     if not title:
