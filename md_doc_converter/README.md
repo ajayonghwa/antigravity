@@ -20,13 +20,16 @@ md_doc_converter/
 ├── style_profile.json             # 한글 6개 스타일 + custom_styles 설정 (메모장으로 바로 수정)
 ├── requirements.txt               # 오프라인 Python 의존성 목록
 ├── scripts/
-│   ├── convert.sh                 # macOS / Linux 실행 스크립트
-│   └── convert.bat                # Windows 11 오프라인 실행 / 드래그앤드롭 스크립트
+│   ├── run_gui.bat                # Windows 11 브라우저 GUI 더블클릭 실행기 (md_env 자동 탐지)
+│   ├── run_gui.sh                 # macOS / Linux 브라우저 GUI 실행기
+│   ├── convert.bat                # Windows 11 CLI / 드래그앤드롭 실행기 (md_env 자동 탐지)
+│   └── convert.sh                 # macOS / Linux CLI 실행 스크립트
 ├── examples/
 │   ├── sample_engineering_doc.md  # 수식·표·그림·주석 샘플 문서
 │   └── figures/sdof_frf.png       # 샘플 그래프 이미지
 ├── md_doc_converter/              # 핵심 변환 엔진
 │   ├── cli.py                     # CLI 진입점
+│   ├── web_gui.py                 # 100% 오프라인 로컬 브라우저 GUI 서버
 │   ├── ir.py                      # 공통 문서 중간 표현(IR)
 │   ├── md_parser.py               # Markdown + LaTeX + 표/그림 캡션 + 스타일 태그 파서
 │   ├── html_parser.py             # HTML(.html/.htm) + KaTeX/LaTeX + base64 이미지 파서
@@ -36,12 +39,30 @@ md_doc_converter/
 └── tests/
     ├── test_all.py                # 수식 · 파서 · HWPX/DOCX/PPTX 통합 테스트
     ├── test_styles.py             # 스타일 프로필 · 기준 .hwpx 템플릿 상속 테스트
-    └── test_html.py               # HTML(.html/.htm) 변환 테스트
+    ├── test_html.py               # HTML(.html/.htm) 변환 테스트
+    └── test_web_gui.py            # 로컬 브라우저 GUI 백엔드 테스트
 ```
 
 ---
 
-## 빠른 사용법
+## 가장 쉬운 실행법: 오프라인 브라우저 GUI (Windows / macOS 공통)
+
+명령어를 칠 필요 없이 브라우저 화면에서 파일을 끌어다 놓고 변환할 수 있습니다 (인터넷 연결 불필요, 추가 설치 0개):
+
+- **Windows 11**: `scripts\run_gui.bat` **더블클릭** (Miniforge `md_env` 자동 탐지 후 브라우저 자동 오픈)
+  ```powershell
+  # 또는 터미널에서 직접 실행
+  conda activate md_env
+  python -m md_doc_converter.web_gui
+  ```
+- **macOS / Linux**:
+  ```bash
+  ./scripts/run_gui.sh
+  ```
+
+---
+
+## 빠른 CLI 사용법
 
 ### macOS / Linux
 ```bash
