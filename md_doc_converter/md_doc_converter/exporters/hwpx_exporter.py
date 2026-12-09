@@ -11,8 +11,7 @@ from typing import Callable, Literal
 from lxml import etree as LET
 from hwpx.document import HwpxDocument
 
-from ..equation_hwp import estimate_hwp_equation_box, latex_to_hwp_script
-from ..equation_image import render_latex_to_png
+from ..equations import estimate_hwp_equation_box, latex_to_hwp_script, render_latex_to_png
 from ..style_profile import ParagraphStyleSpec, StyleProfile
 from ..ir import (
     BlockNode,

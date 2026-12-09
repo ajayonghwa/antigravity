@@ -30,7 +30,7 @@ from docx.oxml.ns import qn
 from docx.shared import Cm, Inches, Pt, RGBColor
 from lxml import etree
 
-from ..equation_omml import M_NS, W_NS, latex_to_omml_element
+from ..equations import M_NS, W_NS, latex_to_omml_element
 from ..ir import (
     BlockNode,
     BlockQuoteBlock,

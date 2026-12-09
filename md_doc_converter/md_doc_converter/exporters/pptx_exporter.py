@@ -26,9 +26,7 @@ from pptx.enum.shapes import MSO_SHAPE
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN
 from pptx.util import Inches, Pt
 
-from ..equation_image import render_latex_to_png
-from ..equation_omml import A14_NS, A_NS, M_NS, MC_NS, latex_to_omml_element
-from ..equation_unicode import latex_to_unicode
+from ..equations import A14_NS, A_NS, M_NS, MC_NS, latex_to_omml_element, latex_to_unicode, render_latex_to_png
 from ..ir import (
     BlockNode,
     BlockQuoteBlock,

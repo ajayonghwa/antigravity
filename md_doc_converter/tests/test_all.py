@@ -19,9 +19,17 @@ for sp in WORKSPACE_VENV.glob("lib/python*/site-packages"):
         sys.path.append(str(sp))
 
 from md_doc_converter.cli import convert_file, main as cli_main
-from md_doc_converter.equation_hwp import estimate_hwp_equation_box, latex_to_hwp_script
-from md_doc_converter.equation_omml import A14_NS, A_NS, M_NS, MC_NS, W_NS, latex_to_omml_element
-from md_doc_converter.equation_unicode import latex_to_unicode
+from md_doc_converter.equations import (
+    A14_NS,
+    A_NS,
+    M_NS,
+    MC_NS,
+    W_NS,
+    estimate_hwp_equation_box,
+    latex_to_hwp_script,
+    latex_to_omml_element,
+    latex_to_unicode,
+)
 from md_doc_converter.ir import (
     BlockQuoteBlock,
     CodeBlock,
