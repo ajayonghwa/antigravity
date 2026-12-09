@@ -18,8 +18,12 @@ from .ir import (
     ParagraphBlock,
     TableBlock,
 )
+from .html_parser import parse_html_file
 from .md_parser import parse_markdown_file
 from .style_profile import StyleProfile
+
+_HTML_EXTS = {".html", ".htm"}
+_MD_EXTS = {".md", ".markdown"}
 
 
 def _ensure_venv_paths() -> None:
@@ -82,10 +86,13 @@ def convert_file(
     template_path: Path | None = None,
     validate_hwpx: bool = True,
 ) -> dict[str, Path]:
-    """Convert a single Markdown file to requested formats (hwpx, docx, pptx)."""
+    """Convert a single Markdown or HTML file to requested formats (hwpx, docx, pptx)."""
     _ensure_venv_paths()
     output_dir.mkdir(parents=True, exist_ok=True)
-    doc_ir: DocumentIR = parse_markdown_file(input_md)
+    if input_md.suffix.lower() in _HTML_EXTS:
+        doc_ir: DocumentIR = parse_html_file(input_md)
+    else:
+        doc_ir = parse_markdown_file(input_md)
     disp_cnt, inl_cnt = _count_equations(doc_ir.blocks)
 
     stem = input_md.stem
@@ -153,7 +160,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument(
         "inputs",
         nargs="*",
-        help="Input .md file(s) or directory containing .md files.",
+        help="Input .md/.html file(s) or directory containing .md/.html files.",
     )
     p.add_argument(
         "--to",
@@ -275,13 +282,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         if p.is_file():
             md_files.append(p)
         elif p.is_dir():
-            pattern = "**/*.md" if args.recursive else "*.md"
-            md_files.extend(sorted(p.glob(pattern)))
+            glob_iter = p.rglob("*") if args.recursive else p.iterdir()
+            md_files.extend(
+                sorted(
+                    f for f in glob_iter
+                    if f.is_file() and f.suffix.lower() in (_MD_EXTS | _HTML_EXTS)
+                )
+            )
         else:
             print(f"[WARN] Path not found: {inp}", file=sys.stderr)
 
     if not md_files:
-        print("[ERROR] No Markdown (.md) files found.", file=sys.stderr)
+        print("[ERROR] No Markdown (.md) or HTML (.html/.htm) files found.", file=sys.stderr)
         return 1
 
     for md_path in md_files:

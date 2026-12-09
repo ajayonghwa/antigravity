@@ -1,6 +1,6 @@
-# Markdown → HWPX · DOCX · PPTX 통합 오프라인 변환기 (`md_doc_converter`)
+# Markdown / HTML → HWPX · DOCX · PPTX 통합 오프라인 변환기 (`md_doc_converter`)
 
-마크다운(`.md`) 문서의 **LaTeX 수식, 표(셀 내부 수식 포함), 그림(PNG/JPG/WebP), 코드 블록, 인용구/콜아웃, 목록**을 외부 클라우드나 Pandoc 없이 **순수 Python 오프라인 환경**에서 **아래한글(`.hwpx`) · MS Word(`.docx`) · MS PowerPoint(`.pptx`)** 로 변환합니다.
+마크다운(`.md`) 또는 **정적 HTML(`.html`, `.htm`)** 문서의 **LaTeX/KaTeX 수식, 표(셀 내부 수식·`<caption>` 포함), 그림(PNG/JPG/WebP 및 HTML 내장 base64 이미지), 코드 블록, 인용구/콜아웃, 목록**을 외부 클라우드나 Pandoc 없이 **순수 Python 오프라인 환경**에서 **아래한글(`.hwpx`) · MS Word(`.docx`) · MS PowerPoint(`.pptx`)** 로 변환합니다.
 
 | 출력 포맷 | 수식 처리 방식 | 핵심 기능 |
 |---|---|---|
@@ -29,12 +29,14 @@ md_doc_converter/
 │   ├── cli.py                     # CLI 진입점
 │   ├── ir.py                      # 공통 문서 중간 표현(IR)
 │   ├── md_parser.py               # Markdown + LaTeX + 표/그림 캡션 + 스타일 태그 파서
+│   ├── html_parser.py             # HTML(.html/.htm) + KaTeX/LaTeX + base64 이미지 파서
 │   ├── style_profile.py           # 6개 스타일 · 번호 제목 분류 · custom_styles · 기준 .hwpx 추출기
 │   ├── equations/                 # LaTeX 수식 엔진 (AST / 한글 eqedit / OMML / Unicode·PNG)
 │   └── exporters/                 # 포맷별 변환기 (hwpx / docx / pptx)
 └── tests/
     ├── test_all.py                # 수식 · 파서 · HWPX/DOCX/PPTX 통합 테스트
-    └── test_styles.py             # 스타일 프로필 · 기준 .hwpx 템플릿 상속 테스트
+    ├── test_styles.py             # 스타일 프로필 · 기준 .hwpx 템플릿 상속 테스트
+    └── test_html.py               # HTML(.html/.htm) 변환 테스트
 ```
 
 ---
@@ -74,7 +76,10 @@ md_doc_converter/
    python -m md_doc_converter --extract-style 회사양식.hwpx -o 회사스타일.json
    python -m md_doc_converter 문서.md --to hwpx --template 회사양식.hwpx --style 회사스타일.json -o output
 
-   # 5) 폴더 내 모든 .md 파일 일괄 변환
+   # 5) HTML 파일도 동일한 명령으로 바로 변환 (.html / .htm 자동 인식)
+   python -m md_doc_converter 보고서.html --to hwpx --template 회사양식.hwpx -o output
+
+   # 6) 폴더 내 모든 .md / .html 파일 일괄 변환
    python -m md_doc_converter .\문서폴더 --recursive --to hwpx --template 회사양식.hwpx -o output
    ```
    *(CMD나 PowerShell에서 `python -m md_doc_converter` 대신 `.\scripts\convert.bat ...` 를 써도 동일하게 동작합니다.)*
