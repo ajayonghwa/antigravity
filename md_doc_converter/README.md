@@ -53,13 +53,31 @@ md_doc_converter/
 ./scripts/convert.sh ./문서폴더 --recursive --to hwpx --style style_profile.json -o ./output
 ```
 
-### 오프라인 Windows 11 PC
-1. `md_doc_converter/` 폴더 전체를 복사합니다.
-2. Python 3.10+ 환경에서 의존성을 설치합니다 (`pip install -r requirements.txt`).
-3. `.md` 파일을 `scripts\convert.bat` 위로 **드래그 앤 드롭**하거나 터미널에서 실행합니다:
+### 오프라인 Windows 11 PC (PowerShell / CMD)
+1. `md_doc_converter\` 폴더 전체를 복사하고 해당 폴더에서 터미널을 엽니다.
+2. Python 3.10+ 환경에서 의존성을 설치합니다:
    ```powershell
-   python -m md_doc_converter 문서.md --to hwpx --style style_profile.json -o 출력폴더
+   pip install -r requirements.txt
    ```
+3. 아래 명령 중 원하는 방식으로 실행합니다 (`.md` 파일을 `scripts\convert.bat` 위로 드래그 앤 드롭해도 HWPX+DOCX+PPTX가 바로 생성됩니다):
+   ```powershell
+   # 1) 기본 변환 (HWPX + DOCX + PPTX 동시 생성)
+   python -m md_doc_converter 문서.md -o output
+
+   # 2) 아래한글(.hwpx)만 style_profile.json 적용해서 변환
+   python -m md_doc_converter 문서.md --to hwpx --style style_profile.json -o output
+
+   # 3) 참고 한글파일(.hwpx) 양식을 보고 바로 변환 (머리말/꼬리말/여백/스타일 자동 상속)
+   python -m md_doc_converter 문서.md --to hwpx --template 회사양식.hwpx -o output
+
+   # 4) 참고 한글파일에서 스타일 추출 → JSON 미세 수정 → 양식+수정 스타일 함께 적용
+   python -m md_doc_converter --extract-style 회사양식.hwpx -o 회사스타일.json
+   python -m md_doc_converter 문서.md --to hwpx --template 회사양식.hwpx --style 회사스타일.json -o output
+
+   # 5) 폴더 내 모든 .md 파일 일괄 변환
+   python -m md_doc_converter .\문서폴더 --recursive --to hwpx --template 회사양식.hwpx -o output
+   ```
+   *(CMD나 PowerShell에서 `python -m md_doc_converter` 대신 `.\scripts\convert.bat ...` 를 써도 동일하게 동작합니다.)*
 
 ---
 
@@ -69,12 +87,17 @@ md_doc_converter/
 
 ### 새 스타일 파일 생성 (내장 프리셋 2종)
 ```bash
-# 모던 기술보고서 프리셋 (맑은 고딕, 기본 표: 배경 없음·검정 선·검정 글씨)
+# macOS / Linux
 ./scripts/convert.sh --init-style my_style.json --preset tech_report
-
-# 한국 보고서/공문서 프리셋 (휴먼명조 + 함초롬바탕, <표 1> / [그림 1])
 ./scripts/convert.sh --init-style my_style.json --preset official_kr
 ```
+```powershell
+# Windows (PowerShell / CMD)
+python -m md_doc_converter --init-style my_style.json --preset tech_report
+python -m md_doc_converter --init-style my_style.json --preset official_kr
+```
+- `tech_report`: `맑은 고딕` 기반, 기본 표(배경 없음·검정 선·검정 글씨), `표 1.` / `그림 1.`
+- `official_kr`: `휴먼명조` + `함초롬바탕` 기반, `<표 1>` / `[그림 1]`
 
 ### 주요 설정 요약
 - **제목 자동 분류 (`heading_rules.mode = "number_first"`)**:
@@ -97,11 +120,22 @@ md_doc_converter/
 
 기존 회사/기관의 `.hwpx` 양식 파일이 있으면 **용지 여백, 머리말·꼬리말, 쪽번호, 로고, 글꼴, 표 색상, 제목1~3·본문 스타일**을 그대로 물려받아 마크다운을 변환할 수 있습니다.
 
+**Windows (PowerShell / CMD)**
+```powershell
+# 방법 A) 참고 .hwpx 양식을 보고 바로 변환 (스타일·여백·머리말/꼬리말/쪽번호 자동 상속)
+python -m md_doc_converter 문서.md --to hwpx --template 회사양식.hwpx -o output
+
+# 방법 B) 참고 .hwpx에서 스타일만 JSON으로 추출 → 메모장에서 미세 수정 후 함께 적용
+python -m md_doc_converter --extract-style 회사양식.hwpx -o 회사스타일.json
+python -m md_doc_converter 문서.md --to hwpx --template 회사양식.hwpx --style 회사스타일.json -o output
+```
+
+**macOS / Linux**
 ```bash
-# 방법 A) 기준 .hwpx 양식을 그대로 상속해 바로 변환
+# 방법 A) 참고 .hwpx 양식을 보고 바로 변환
 ./scripts/convert.sh 문서.md --to hwpx --template 회사양식.hwpx -o ./output
 
-# 방법 B) 기준 .hwpx에서 스타일만 JSON으로 추출 → 미세 수정 후 함께 적용
+# 방법 B) 참고 .hwpx에서 스타일만 JSON으로 추출 → 미세 수정 후 함께 적용
 ./scripts/convert.sh --extract-style 회사양식.hwpx -o 회사스타일.json
 ./scripts/convert.sh 문서.md --to hwpx --template 회사양식.hwpx --style 회사스타일.json -o ./output
 ```
@@ -126,6 +160,11 @@ md_doc_converter/
 
 ## 테스트 실행
 
+```powershell
+# Windows (PowerShell / CMD, md_doc_converter 폴더 안에서 실행)
+python -m unittest discover -s tests -v
+```
 ```bash
+# macOS / Linux
 PYTHONPATH=. /opt/homebrew/bin/python3 -m unittest discover -s tests -v
 ```
