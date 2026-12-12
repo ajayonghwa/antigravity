@@ -1,0 +1,62 @@
+! =========================================================================
+! Reference Template: ANSYS MATRIX50 (Fluid Superelement / Substructuring)
+! Purpose: Condense 3D acoustic/potential fluid interior DOFs into a single
+!          compressed .SUB superelement attached only to wet-surface Master DOFs.
+! Units: SI (kg, m, s, Pa)
+! =========================================================================
+
+! -------------------------------------------------------------------------
+! PART 1: GENERATION PASS (Run once for a given 3D fluid cavity geometry)
+! -------------------------------------------------------------------------
+/CLEAR, NOSTART
+/FILNAME, fluid_sub, 1
+/PREP7
+
+! Example: 3D acoustic fluid with high sound speed (incompressible limit)
+ET, 1, FLUID220
+KEYOPT, 1, 2, 0          ! 0 = Structure-present (coupled UX,UY,UZ,PRES at FSI)
+MP, DENS, 1, 998.2       ! Water density [kg/m^3]
+MP, SONC, 1, 1482.0      ! Speed of sound [m/s] (or high value for pure Laplace)
+
+! (User inserts 3D fluid volume mesh here; structure volumes are subtracted holes)
+! VSEL, ... / VMESH, ALL
+
+! Define wet-surface interface nodes as Master DOFs (UX, UY, UZ on FSI boundary)
+! NSEL, S, ... (select nodes on tube & adjacent heavy-structure wet surfaces)
+! CM, FSI_MASTER_NODES, NODE
+! M, FSI_MASTER_NODES, UX, , , UY, UZ
+
+! Optional: Free-surface zero-pressure BC (high-frequency non-sloshing limit)
+! NSEL, S, LOC, Z, Z_FREE_SURFACE
+! D, ALL, PRES, 0.0
+ALLSEL, ALL
+FINISH
+
+/SOLU
+ANTYPE, SUBSTR           ! Substructuring (Generation Pass)
+SEOPT, fluid_sub, 2      ! 2 = Generate stiffness + mass matrices (fluid_sub.sub)
+SOLVE
+FINISH
+
+! -------------------------------------------------------------------------
+! PART 2: USE PASS (Attach compressed MATRIX50 to dry structural model)
+! -------------------------------------------------------------------------
+/CLEAR, NOSTART
+/FILNAME, wet_struct_use, 1
+/PREP7
+
+! (User builds/resumes dry structural model: tubes + heavy structure)
+! RESUME, dry_structure, db
+
+! Define Superelement type and attach fluid_sub.sub
+ET, 50, MATRIX50
+TYPE, 50
+SE, fluid_sub            ! Reads fluid_sub.sub & connects automatically to matching Master nodes
+FINISH
+
+/SOLU
+ANTYPE, MODAL
+MODOPT, LANB, 20         ! Symmetric Block Lanczos (or UNSYM if acoustic unsymmetric)
+MXPAND, 20
+SOLVE
+FINISH

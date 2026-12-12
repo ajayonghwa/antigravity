@@ -1,0 +1,61 @@
+{
+  "screening_thresholds": {
+    "concentric_alpha_5pct_g_over_D": 2.791,
+    "two_tube_coupling_5pct_g_over_D": 2.389
+  },
+  "concentric_samples": [
+    {
+      "g_over_D": 0.1,
+      "alpha": 5.5455,
+      "M12_over_M11": 1.1803
+    },
+    {
+      "g_over_D": 0.25,
+      "alpha": 2.6,
+      "M12_over_M11": 1.3846
+    },
+    {
+      "g_over_D": 0.5,
+      "alpha": 1.6667,
+      "M12_over_M11": 1.6
+    },
+    {
+      "g_over_D": 1.0,
+      "alpha": 1.25,
+      "M12_over_M11": 1.8
+    },
+    {
+      "g_over_D": 2.0,
+      "alpha": 1.0833,
+      "M12_over_M11": 1.9231
+    },
+    {
+      "g_over_D": 3.0,
+      "alpha": 1.0417,
+      "M12_over_M11": 1.96
+    }
+  ],
+  "seven_cylinder_bundle_benchmark": {
+    "r_tube_m": 0.015,
+    "pitch_over_D": 1.25,
+    "R_vessel_over_r_tube": 5.0,
+    "center_self_M11_over_M1": 1.7122,
+    "ring_self_M_xx_over_M1": 1.502,
+    "center_to_outer_M_over_M1": -2.986,
+    "symmetry_error": 1.570074213817219e-15
+  },
+  "dong_3d_isolated_CL": {
+    "L/D=1": 0.62,
+    "L/D=2": 0.76,
+    "L/D=5": 0.9,
+    "L/D=10": 0.95,
+    "L/D=20": 0.975
+  },
+  "coaxial_3d_CL_g_over_D_0.25": {
+    "L/D=1": 0.2162,
+    "L/D=2": 0.4588,
+    "L/D=5": 0.7657,
+    "L/D=10": 0.8826,
+    "L/D=20": 0.941
+  }
+}

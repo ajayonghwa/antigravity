@@ -1,0 +1,102 @@
+{
+  "cantilever": {
+    "dry_freqs_hz": [
+      12.95,
+      12.95,
+      12.95,
+      12.95,
+      12.95,
+      12.95,
+      12.95,
+      12.95
+    ],
+    "wet_freqs_hz": [
+      10.519,
+      10.611,
+      10.742,
+      10.853,
+      10.987,
+      11.026,
+      11.243,
+      11.296
+    ],
+    "freq_drop_mode1_pct": 18.78,
+    "heavy_block_drive_freq_hz": 11.36,
+    "peak_disp_mm": {
+      "dry": 4.448,
+      "wet_self_only": 7.521,
+      "wet_full_coupled": 6.584
+    },
+    "peak_stress_mpa_by_tube": {
+      "dry": [
+        25.769,
+        25.769,
+        25.769,
+        25.769
+      ],
+      "wet_self_only": [
+        40.002,
+        37.317,
+        40.002,
+        43.206
+      ],
+      "wet_full_coupled": [
+        37.177,
+        37.789,
+        37.177,
+        23.602
+      ]
+    },
+    "tube2_stress_underprediction_if_cross_omitted_pct": 1.25
+  },
+  "pinned-pinned": {
+    "dry_freqs_hz": [
+      36.352,
+      36.352,
+      36.352,
+      36.352,
+      36.352,
+      36.352,
+      36.352,
+      36.352
+    ],
+    "wet_freqs_hz": [
+      29.545,
+      29.802,
+      30.17,
+      30.482,
+      30.856,
+      30.965,
+      31.572,
+      31.723
+    ],
+    "freq_drop_mode1_pct": 18.73,
+    "heavy_block_drive_freq_hz": 31.908,
+    "peak_disp_mm": {
+      "dry": 0.267,
+      "wet_self_only": 0.961,
+      "wet_full_coupled": 0.617
+    },
+    "peak_stress_mpa_by_tube": {
+      "dry": [
+        4.248,
+        4.248,
+        4.248,
+        4.248
+      ],
+      "wet_self_only": [
+        10.96,
+        8.597,
+        10.96,
+        15.426
+      ],
+      "wet_full_coupled": [
+        10.893,
+        9.899,
+        10.893,
+        7.847
+      ]
+    },
+    "tube2_stress_underprediction_if_cross_omitted_pct": 13.15
+  }
+}

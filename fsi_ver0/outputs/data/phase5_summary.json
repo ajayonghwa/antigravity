@@ -1,0 +1,95 @@
+{
+  "fem_vs_exact_3d_bessel_max_rel_error_pct": 0.264,
+  "table": [
+    {
+      "L_over_D": 1.0,
+      "dong_isolated_CL": 0.62,
+      "cantilever_pool_3d_CL": 0.4757,
+      "coaxial_open_exact_CL": 0.2211,
+      "coaxial_open_fem_CL": 0.2208,
+      "cantilever_tight_3d_CL": 0.3612,
+      "pinned_tight_3d_CL": 0.2594
+    },
+    {
+      "L_over_D": 1.5,
+      "dong_isolated_CL": 0.7,
+      "cantilever_pool_3d_CL": 0.5592,
+      "coaxial_open_exact_CL": 0.3454,
+      "coaxial_open_fem_CL": 0.345,
+      "cantilever_tight_3d_CL": 0.4443,
+      "pinned_tight_3d_CL": 0.4066
+    },
+    {
+      "L_over_D": 2.0,
+      "dong_isolated_CL": 0.76,
+      "cantilever_pool_3d_CL": 0.6183,
+      "coaxial_open_exact_CL": 0.4548,
+      "coaxial_open_fem_CL": 0.4543,
+      "cantilever_tight_3d_CL": 0.5104,
+      "pinned_tight_3d_CL": 0.5351
+    },
+    {
+      "L_over_D": 3.0,
+      "dong_isolated_CL": 0.83,
+      "cantilever_pool_3d_CL": 0.6977,
+      "coaxial_open_exact_CL": 0.6101,
+      "coaxial_open_fem_CL": 0.6095,
+      "cantilever_tight_3d_CL": 0.6112,
+      "pinned_tight_3d_CL": 0.7127
+    },
+    {
+      "L_over_D": 4.0,
+      "dong_isolated_CL": 0.87,
+      "cantilever_pool_3d_CL": 0.749,
+      "coaxial_open_exact_CL": 0.7032,
+      "coaxial_open_fem_CL": 0.7024,
+      "cantilever_tight_3d_CL": 0.6818,
+      "pinned_tight_3d_CL": 0.8128
+    },
+    {
+      "L_over_D": 5.0,
+      "dong_isolated_CL": 0.9,
+      "cantilever_pool_3d_CL": 0.7849,
+      "coaxial_open_exact_CL": 0.7618,
+      "coaxial_open_fem_CL": 0.7609,
+      "cantilever_tight_3d_CL": 0.7324,
+      "pinned_tight_3d_CL": 0.8707
+    },
+    {
+      "L_over_D": 7.0,
+      "dong_isolated_CL": 0.93,
+      "cantilever_pool_3d_CL": 0.8318,
+      "coaxial_open_exact_CL": 0.8296,
+      "coaxial_open_fem_CL": 0.8285,
+      "cantilever_tight_3d_CL": 0.7981,
+      "pinned_tight_3d_CL": 0.9291
+    },
+    {
+      "L_over_D": 10.0,
+      "dong_isolated_CL": 0.95,
+      "cantilever_pool_3d_CL": 0.8724,
+      "coaxial_open_exact_CL": 0.8807,
+      "coaxial_open_fem_CL": 0.8792,
+      "cantilever_tight_3d_CL": 0.8527,
+      "pinned_tight_3d_CL": 0.9638
+    },
+    {
+      "L_over_D": 15.0,
+      "dong_isolated_CL": 0.9625,
+      "cantilever_pool_3d_CL": 0.9082,
+      "coaxial_open_exact_CL": 0.9203,
+      "coaxial_open_fem_CL": 0.9183,
+      "cantilever_tight_3d_CL": 0.8981,
+      "pinned_tight_3d_CL": 0.9835
+    },
+    {
+      "L_over_D": 20.0,
+      "dong_isolated_CL": 0.975,
+      "cantilever_pool_3d_CL": 0.9275,
+      "coaxial_open_exact_CL": 0.9401,
+      "coaxial_open_fem_CL": 0.9376,
+      "cantilever_tight_3d_CL": 0.9216,
+      "pinned_tight_3d_CL": 0.9906
+    }
+  ]
+}

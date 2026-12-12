@@ -1,0 +1,9 @@
+{
+  "n_stations": 17,
+  "n_bodies": 6,
+  "total_matrix27_elements": 255,
+  "max_reconstruction_rel_error": 1.3631664383440763e-16,
+  "max_symmetry_error": 0.0,
+  "min_eigenvalue_kg": 0.01350229908850091,
+  "passed": true
+}

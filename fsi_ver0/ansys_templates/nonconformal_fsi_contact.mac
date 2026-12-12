@@ -1,0 +1,48 @@
+! =========================================================================
+! Reference Template: Non-Conformal 3D Acoustic FSI in ANSYS MAPDL
+! Purpose: Couple non-matching structural mesh (SOLID186 / SHELL181) and
+!          3D acoustic fluid mesh (FLUID220) using CONTA174 / TARGE170
+!          surface-to-surface FSI contact (eliminates conformal mesh burden).
+! Use Case: Small 3D benchmark verification against 2D Strip Theory / MATRIX27.
+! =========================================================================
+
+/PREP7
+! 1. Structural element (e.g., thin tube / internal block)
+ET, 1, SOLID186
+MP, EX,   1, 195e9
+MP, PRXY, 1, 0.30
+MP, DENS, 1, 7900.0
+
+! 2. Acoustic fluid element (3D 20-node quadratic acoustic)
+ET, 2, FLUID220
+KEYOPT, 2, 2, 0          ! 0 = Coupled acoustic-structural formulation (UX,UY,UZ,PRES)
+MP, DENS, 2, 998.2
+MP, SONC, 2, 1482.0
+
+! 3. Non-conformal FSI Contact Pair (Fluid surface = Contact, Solid surface = Target)
+ET, 3, TARGE170
+ET, 4, CONTA174
+KEYOPT, 4, 2, 2          ! 2 = MPC (Multi-Point Constraint) for surface-to-surface FSI
+KEYOPT, 4, 12, 5         ! 5 = Bonded (always)
+R, 3
+
+! (User selects wet surface areas on SOLID and FLUID and generates TARGE170 / CONTA174)
+! ASEL, S, ... (solid wet surface)
+! TYPE, 3 $ REAL, 3 $ AMESH, ALL   ! Or ESURF on solid surface nodes
+! ASEL, S, ... (fluid wet surface)
+! TYPE, 4 $ REAL, 3 $ ESURF        ! Generates CONTA174 on fluid faces
+!
+! IMPORTANT: Flag fluid FSI interface for acoustic-structural coupling:
+! CMSEL, S, FLUID_FSI_NODES
+! SF, ALL, FSI
+ALLSEL, ALL
+FINISH
+
+/SOLU
+ANTYPE, MODAL
+! Use UNSYM for general coupled acoustic-structural FSI,
+! or DAMP / LANB with symmetric acoustic formulation (KEYOPT(2)=0 + MODOPT,UNSYM)
+MODOPT, UNSYM, 15, 1.0, 500.0
+MXPAND, 15
+SOLVE
+FINISH

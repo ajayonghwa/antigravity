@@ -1,0 +1,45 @@
+! =========================================================================
+! Reference Template: ANSYS APDL Math (*SMAT / *DMAT / *EIGEN) Wet Modal
+! Purpose: Extract Dry K_s, M_s from an existing ANSYS structural model,
+!          add an external Python-computed Added Mass Matrix M_a (Harwell-Boeing
+!          or dense CSV/DMIG), and solve wet eigenmodes without fluid meshing.
+! =========================================================================
+
+! -------------------------------------------------------------------------
+! STEP 1: Run a dummy/dry modal pass with WRFULL to write dry_model.full
+! -------------------------------------------------------------------------
+! /SOLU
+! ANTYPE, MODAL
+! MODOPT, LANB, 10
+! WRFULL, 1              ! Write K and M to jobname.full and stop before solve
+! SOLVE
+! FINISH
+
+! -------------------------------------------------------------------------
+! STEP 2: APDL Math — Combine M_wet = M_dry + M_added and solve eigenvalues
+! -------------------------------------------------------------------------
+/POST1
+*SMAT, MatK, D, IMPORT, FULL, dry_model.full, STIFF
+*SMAT, MatM_dry, D, IMPORT, FULL, dry_model.full, MASS
+
+! Option A: Import sparse added mass matrix exported in Harwell-Boeing (.hb) format
+! *SMAT, MatM_add, D, IMPORT, HB, added_mass_Ma.hb
+
+! Option B: Import dense reduced added mass matrix (e.g., in modal coordinates)
+!   M_tilde = I + Phi^T * M_a * Phi  (very small: e.g. 30x30 dense matrix!)
+!   *DMAT, M_modal_wet, D, IMPORT, CSV, modal_wet_mass.csv
+!   *DMAT, K_modal_dry, D, IMPORT, CSV, modal_dry_stiff.csv
+!   *DMAT, EigVec, D, ALLOC, 30, 30
+!   *VEC,  EigVal, D, ALLOC, 30
+!   *EIGEN, K_modal_dry, M_modal_wet, , EigVal, EigVec
+
+! For full-DOF sparse addition (Option A):
+! *AXPY, 1.0, 0.0, MatM_dry, 1.0, 0.0, MatM_add   ! MatM_add = MatM_dry + MatM_add
+! *DMAT, PhiWet, D, ALLOC, MatK_rows, 20
+! *VEC,  FreqWet, D, ALLOC, 20
+! *EIGEN, MatK, MatM_add, , FreqWet, PhiWet
+! *PRINT, FreqWet
+
+! Cleanup APDL Math memory
+*FREE, ALL
+FINISH

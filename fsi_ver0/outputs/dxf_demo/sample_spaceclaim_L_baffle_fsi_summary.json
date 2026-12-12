@@ -1,0 +1,106 @@
+{
+  "dxf_file": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/dxf_demo/sample_spaceclaim_L_baffle.dxf",
+  "fluid": "Water (20 C, 0.1 MPa)",
+  "detected": {
+    "n_tubes": 4,
+    "n_heavy": 1,
+    "n_ignored_inner_or_outer": 5,
+    "tubes": [
+      {
+        "body_id": 2,
+        "name": "Tube1_B2",
+        "is_circle": true,
+        "cx_mm": 15.0,
+        "cy_mm": -50.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      },
+      {
+        "body_id": 3,
+        "name": "Tube2_B3",
+        "is_circle": true,
+        "cx_mm": 15.0,
+        "cy_mm": 50.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      },
+      {
+        "body_id": 4,
+        "name": "Tube3_B4",
+        "is_circle": true,
+        "cx_mm": 15.0,
+        "cy_mm": 0.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      },
+      {
+        "body_id": 5,
+        "name": "Tube4_B5",
+        "is_circle": true,
+        "cx_mm": 75.0,
+        "cy_mm": 0.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      }
+    ],
+    "heavy": [
+      {
+        "body_id": 1,
+        "name": "Heavy1_B1",
+        "cx_mm": -79.241,
+        "cy_mm": -9.241,
+        "area_mm2": 12825.0
+      }
+    ]
+  },
+  "bem_symmetry_error": 0.00017063031925019714,
+  "tube_coupling_ratios": [
+    {
+      "tube": "Tube1_B2",
+      "self_Mxx_over_M1": 1.0634,
+      "self_Myy_over_M1": 1.071,
+      "to_Heavy1_B1_x_over_M1": -0.9295
+    },
+    {
+      "tube": "Tube2_B3",
+      "self_Mxx_over_M1": 1.0322,
+      "self_Myy_over_M1": 1.0272,
+      "to_Heavy1_B1_x_over_M1": -0.5602
+    },
+    {
+      "tube": "Tube3_B4",
+      "self_Mxx_over_M1": 1.0551,
+      "self_Myy_over_M1": 1.046,
+      "to_Heavy1_B1_x_over_M1": -0.9578
+    },
+    {
+      "tube": "Tube4_B5",
+      "self_Mxx_over_M1": 1.0195,
+      "self_Myy_over_M1": 1.0242,
+      "to_Heavy1_B1_x_over_M1": -0.3162
+    }
+  ],
+  "modal_screening": {
+    "bc": "cantilever",
+    "tube_od_mm": 24.0,
+    "dry_f1_hz": 12.95,
+    "wet_cluster_min_hz": 10.607,
+    "wet_cluster_max_hz": 11.053,
+    "freq_drop_pct": 18.09
+  },
+  "ansys_matrix27": {
+    "n_stations": 11,
+    "n_bodies": 6,
+    "total_matrix27_elements": 143,
+    "full_unpruned_elements": 165,
+    "prune_rel_tol": 0.05,
+    "max_reconstruction_rel_error": 0.00011353151839740094,
+    "max_symmetry_error": 0.0,
+    "min_eigenvalue_kg": 0.022144835118223908,
+    "passed": true
+  },
+  "outputs": {
+    "check_plot": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/dxf_demo/sample_spaceclaim_L_baffle_dxf_check.png",
+    "ansys_macro": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/dxf_demo/sample_spaceclaim_L_baffle_matrix27.mac"
+  }
+}
