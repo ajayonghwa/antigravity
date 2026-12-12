@@ -116,14 +116,43 @@
 
 ---
 
-## 7. 전체 자동 검증 테스트 요약
+## 7. 확장 실무 예제 (SpaceClaim DXF `mm-ton` · 나선형 코일 · 축대칭 3D 원판/돔)
+
+### 7.1 SpaceClaim DXF (`mm, ton, s, N, MPa`) 자동 인식 & `MATRIX27`
+* 입력: L자형 배플 + 중공관 4개(OD 24 mm, ID 21 mm) + 두께 있는 외통(OD 440 mm, ID 400 mm), `--dz 100.0 --prune-tol 0.01`
+* 자동 판별: 타겟 4개, 주변 구조물 1개, 외통 내벽 1개 인식 / **외통 외벽 + 중공관 내경 총 5개 자동 무시**
+* 비압축성 유효 주파수 (`SONC = 1482 m/s`): 국부 `7718.8 Hz`, 외통 공동 `1852.5 Hz`
+* 출력: `outputs/dxf_demo/sample_spaceclaim_L_baffle_Ma_per_mm.csv` (`[ton/mm]`), `sample_spaceclaim_L_baffle_matrix27.mac` (`[mm, ton]`, 역산 오차 `1.81e-16`)
+
+![SpaceClaim DXF Check](outputs/dxf_demo/sample_spaceclaim_L_baffle_dxf_check.png)
+
+### 7.2 나선형 코일 (원통 휘감은 관) 2D 자오면 BEM + 3D 회전 `MATRIX27`
+* 형상: $R_{\text{cyl}}=200\text{ mm}$, $D=20\text{ mm}$, $g/D=0.5$, $P/D=2.0$, 피치각 $1.66^\circ$
+* 반경 자기 부가질량 $m_{a,r}/M_1 = 1.128$, 축(턴 간) $m_{a,b}/M_1 = 1.185$, **원통→코일 교차연성 $m_{a,r,\text{cyl}}/M_1 = -2.055$**
+* 3D 회전 `MATRIX27` (`outputs/ansys/matrix27_helical_coil.mac`) 역산 오차: **`6.23e-17`**
+
+![Helical Coil FSI](outputs/figures/example_helical_coil_fsi.png)
+
+### 7.3 축대칭 3D 라플라스 BEM — 직경 다른 적층 원판 + 반구형 돔 (상하 `UZ` & 횡방향 `UX/UY`)
+* **상하($Z$, $m=0$)**: `DiskLo` `20.78 kg`, `DiskHi` `9.90 kg`, `Dome` `5.14 kg` / 수직 교차연성 `DiskLo↔DiskHi` **`-3.43 kg`**, `DiskHi↔Dome` **`-1.73 kg`**
+* **횡방향($X/Y$, $m=1$)**: 얇은 원판 `0.21 kg`/`0.15 kg`, 반구 `Dome` `1.48 kg`
+* 3D (`UX, UY, UZ`) `MATRIX27` (`outputs/ansys/matrix27_axisymmetric_disks_dome.mac`) 역산 오차: **`0.0`**
+
+![Axisymmetric 3D Disks and Dome](outputs/figures/example_axisymmetric_3d_disks_dome.png)
+
+---
+
+## 8. 전체 자동 검증 테스트 요약
 
 ```text
 tests/test_phase1_analytical.py   : 7/7 PASS (Fritz, Bipolar, Chung-Chen, Dong 3D, Validity)
 tests/test_phase2_laplace2d.py    : 4/4 PASS (Circle, Square, Fritz <0.04%, Chung-Chen <0.13%, Rigid mass)
 tests/test_phase3_beam_fsi.py     : 3/3 PASS (Euler-Bernoulli exact, Mode splitting, Cross-load physics)
-tests/test_phase4_ansys_bridge.py : 4/4 PASS (MATRIX27 78-index, Roundtrip, Multibody assembly, Macro)
+tests/test_phase4_ansys_bridge.py : 5/5 PASS (MATRIX27 78-index, Roundtrip, Multibody, Pruning, Macro)
 tests/test_phase5_laplace3d.py    : 3/3 PASS (2D closed-lid limit, 3D Bessel <0.3%, Cantilever fluid cap)
+tests/test_helical_coil.py        : 3/3 PASS (Frenet frame, 3D rotation invariants, Meridional BEM)
+tests/test_dxf_pipeline.py        : 2/2 PASS (SpaceClaim DXF mm-ton/SI consistency, --target-bodies)
+tests/test_axisymmetric_3d.py     : 4/4 PASS (Sphere m=0/m=1, Disk, Concentric spheres, Disks+Dome)
 ---------------------------------------------------------------------------------------------
-TOTAL                             : 21/21 PASS
+TOTAL                             : 31/31 PASS
 ```

@@ -92,14 +92,14 @@
     }
   ],
   "ansys_matrix27": {
-    "n_stations": 11,
+    "n_stations": 1,
     "n_bodies": 6,
-    "total_matrix27_elements": 165,
-    "full_unpruned_elements": 165,
-    "prune_rel_tol": 0.0,
-    "max_reconstruction_rel_error": 3.767456105079159e-17,
+    "total_matrix27_elements": 15,
+    "full_unpruned_elements": 15,
+    "prune_rel_tol": 0.01,
+    "max_reconstruction_rel_error": 1.8083789304379962e-16,
     "max_symmetry_error": 0.0,
-    "min_eigenvalue_kg": 2.2105406602622305e-05,
+    "min_eigenvalue_kg": 3.684234433770484e-05,
     "passed": true
   },
   "outputs": {
