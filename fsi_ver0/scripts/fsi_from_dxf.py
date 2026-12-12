@@ -1,17 +1,23 @@
-"""One-Click SpaceClaim DXF -> FSI Screening, Wet Modes & ANSYS MATRIX27/Dummy-Node CLI.
+"""Clean SpaceClaim DXF -> 2D Laplace BEM Added Mass & ANSYS MATRIX27 CLI.
 
-Usage example:
-    MPLCONFIGDIR=/tmp/matplotlib_fsi /opt/homebrew/bin/python3 scripts/fsi_from_dxf.py \
-        --dxf outputs/data/sample_spaceclaim_section.dxf \
-        --unit mm --length 1.20 --tube-thickness-mm 1.5 --bc cantilever \
-        --n-stations 11 --ansys-mode shell3d
+Unified default ANSYS unit system: mm, ton(tonne), s, N, MPa (`--ansys-unit mm_ton`).
+(Optional `--ansys-unit si` for m, kg, s, N, Pa.)
+
+Outputs:
+1. `*_dxf_check.png`: Cross-section verification plot with Body IDs (B1, B2, ...).
+2. `*_Ma_per_unit_length.csv`: Pure 2D added mass matrix per unit length
+   ([ton/mm] for mm_ton, [kg/m] for si) — independent of length, BC, or element type.
+3. `*_matrix27.mac`: Pure ANSYS MAPDL MATRIX27 + Dummy Nodes macro.
+4. `*_fsi_summary.json`: Coupling strength table, acoustic incompressibility limit,
+   and MATRIX27 verification metrics.
 """
 
 import argparse
+import csv
 import json
 import os
 import sys
-from typing import Dict
+from typing import Dict, Optional
 import numpy as np
 
 os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib_fsi")
@@ -22,44 +28,55 @@ from matplotlib.patches import Polygon
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "src")))
 
-from fsi_ver0.analytical import WATER_20C, WATER_300C_PWR, added_mass_isolated_cylinder
+from fsi_ver0.analytical import added_mass_isolated_cylinder
 from fsi_ver0.ansys_bridge import export_matrix27_apdl_macro
-from fsi_ver0.beam_fsi import MultiTubeBeamFSI, TubeProperties
 from fsi_ver0.dxf_reader import load_dxf_cross_section, write_sample_spaceclaim_dxf
 from fsi_ver0.laplace_2d import Laplace2DBEMSolver
 
 
-def _append_dummy_and_rbe3_scaffold(
+def _prepend_dummy_nodes_header(
     macro_text: str,
     bodies,
-    n_tubes: int,
-    z_stations: np.ndarray,
+    n_targets: int,
+    stations_out: np.ndarray,
     node_id_table: np.ndarray,
-    ansys_mode: str,
+    ansys_unit: str,
+    rho_si: float,
+    sonc_si: float,
 ) -> str:
-    """Prepend ANSYS APDL Dummy-Node creation (for surrounding heavy structures & vessel)
-    and optional RBE3 pilot-node comments/commands for 3D shell/solid tube models."""
+    """Prepend unit banner and ANSYS Dummy Node creation for surrounding structures."""
+    is_mm = ansys_unit == "mm_ton"
+    len_scale = 1e3 if is_mm else 1.0
+    len_label = "mm" if is_mm else "m"
+    mass_label = "ton" if is_mm else "kg"
+    unit_banner = "mm, ton(tonne), s, N, MPa" if is_mm else "m, kg, s, N, Pa"
+    rho_disp = f"{rho_si * 1e-12:.4e} ton/mm^3 ({rho_si:.2f} kg/m^3)" if is_mm else f"{rho_si:.2f} kg/m^3"
+    sonc_disp = f"{sonc_si * 1e3:.1f} mm/s ({sonc_si:.1f} m/s)" if is_mm else f"{sonc_si:.1f} m/s"
+
     header = [
         "! =========================================================================",
-        f"! AUTO-GENERATED DUMMY NODES & FSI COUPLING SCAFFOLD (mode={ansys_mode})",
+        f"! ANSYS UNIT SYSTEM: {unit_banner}",
+        f"!   Node coords in [{len_label}], MATRIX27 mass entries in [{mass_label}]",
+        f"!   Fluid DENS = {rho_disp}, SONC = {sonc_disp}",
         "! -------------------------------------------------------------------------",
         "! Usage in ANSYS MAPDL / Mechanical Command Snippet:",
+        "!   - Target nodes (1001..): connect to BEAM188 nodes OR RBE3 pilot nodes",
         "!   - Modal Analysis:     D, FSI_DUMMY_NODES, ALL, 0   (fix dummy nodes)",
         "!   - Transient/Harmonic: Apply global u_L(z_k, t) as D BC on dummy nodes",
         "!     -> MATRIX27 automatically applies -M_a,sL * u_ddot_L(z_k, t)!",
         "! =========================================================================",
         "/PREP7",
-        "! 1. Create Dummy Nodes for Surrounding Heavy Structures & Vessel",
+        f"! Dummy Nodes for Surrounding Structures & Vessel (coords in {len_label})",
     ]
     dummy_nids = []
-    for b_idx in range(n_tubes, len(bodies)):
+    for b_idx in range(n_targets, len(bodies)):
         b = bodies[b_idx]
-        cx, cy = np.mean(b.vertices, axis=0)
-        header.append(f"! --- Surrounding Body: {b.name} (center X={cx:.4f} m, Y={cy:.4f} m) ---")
-        for k, zk in enumerate(z_stations):
+        cx, cy = np.mean(b.vertices, axis=0) * len_scale
+        header.append(f"! --- Surrounding Body: {b.name} (X={cx:.3f} {len_label}, Y={cy:.3f} {len_label}) ---")
+        for k, zk in enumerate(stations_out):
             nid = int(node_id_table[k, b_idx])
             dummy_nids.append(nid)
-            header.append(f"N, {nid}, {cx:.6f}, {cy:.6f}, {zk:.6f}")
+            header.append(f"N, {nid}, {cx:.6f}, {cy:.6f}, {float(zk):.6f}")
 
     header.append("NSEL, NONE")
     for nid in dummy_nids:
@@ -68,75 +85,95 @@ def _append_dummy_and_rbe3_scaffold(
     header.append("ALLSEL, ALL")
     header.append("")
 
-    if ansys_mode == "shell3d":
-        header.extend([
-            "! 2. 3D Shell/Solid Tube Pilot Nodes (RBE3 Force-Distributed Coupling)",
-            "!    For each axial slice k, tie tube outer surface nodes in [z_k - dz/2, z_k + dz/2]",
-            "!    to the pilot node below using RBE3 (Deformable Remote Point, NOT Rigid RBE2):",
-        ])
-        for t_idx in range(n_tubes):
-            b = bodies[t_idx]
-            cx, cy = np.mean(b.vertices, axis=0)
-            header.append(f"! --- Tube Pilot Nodes: {b.name} (X={cx:.4f} m, Y={cy:.4f} m) ---")
-            for k, zk in enumerate(z_stations):
-                nid = int(node_id_table[k, t_idx])
-                header.append(f"N, {nid}, {cx:.6f}, {cy:.6f}, {zk:.6f}   ! Pilot node for {b.name} slice {k+1}")
-        header.extend([
-            "! Example APDL RBE3 command for a slice (uncomment and adapt surface selection):",
-            "!   NSEL, S, LOC, Z, z_k - dz/2, z_k + dz/2",
-            "!   NSEL, R, ...  ! select outer surface nodes of Tube1",
-            "!   RBE3, 1001, ALL, ALL   ! Master=pilot 1001, Slaves=selected surface nodes",
-            "!   ALLSEL, ALL",
-            "",
-        ])
-    else:
-        header.extend([
-            "! 2. Beam Model Note: Tube node IDs 1001.. correspond to BEAM188 axial nodes.",
-            "!    Edit node IDs or pass --node-map CSV if your existing model uses custom NIDs.",
-            "",
-        ])
-
     return "\n".join(header) + "\n" + macro_text
 
 
 def run_dxf_pipeline(
     dxf_path: str,
-    unit: str = "mm",
-    water_mode: str = "20C",
-    length_m: float = 1.20,
-    tube_thickness_mm: float = 1.5,
-    bc: str = "cantilever",
+    dxf_unit: str = "mm",
+    ansys_unit: str = "mm_ton",
+    rho: float = 998.2,
+    sonc: float = 1482.0,
+    dz: Optional[float] = None,
+    length: float = 1200.0,
     n_stations: int = 11,
-    ansys_mode: str = "shell3d",
-    out_dir: str = "",
     target_bodies: str = "",
     prune_tol: float = 0.0,
+    out_dir: str = "",
 ) -> Dict[str, object]:
-    fluid = WATER_300C_PWR if water_mode.upper() in ("300C", "PWR") else WATER_20C
-    rho = fluid.density
+    """Run SpaceClaim DXF -> 2D BEM -> Pure M_a CSV & ANSYS MATRIX27 macro.
+
+    Parameters
+    ----------
+    dxf_path : str
+        Input ASCII DXF cross-section path.
+    dxf_unit : {'mm', 'm', 'cm', 'inch'}
+        Drawing unit of the DXF file (default 'mm').
+    ansys_unit : {'mm_ton', 'si'}
+        Consistent ANSYS output unit system:
+        - 'mm_ton' (default): mm, ton, s, N, MPa (MATRIX27 in ton, dz/length in mm)
+        - 'si':               m, kg, s, N, Pa    (MATRIX27 in kg, dz/length in m)
+    rho : float
+        Fluid density in SI [kg/m^3] (default 998.2; auto-converted to ton/mm^3 if mm_ton).
+    sonc : float
+        Fluid speed of sound in SI [m/s] (default 1482.0; used for acoustic validity limit).
+    dz : float, optional
+        Single representative slice thickness (in mm if mm_ton, m if si).
+        If provided, generates 1 station of MATRIX27 for that exact slice length.
+    length : float
+        Total submerged length (in mm if mm_ton [default 1200.0], m if si),
+        used when `dz is None`.
+    n_stations : int
+        Number of uniform axial stations along `length` (used when `dz is None`).
+    target_bodies : str
+        Optional comma-separated 1-based Body IDs (e.g. '1,3') to mark as local targets.
+    prune_tol : float
+        Relative coupling magnitude cutoff (e.g. 0.01 = 1%) for weak MATRIX27 pairs.
+    """
+    if ansys_unit not in ("mm_ton", "si"):
+        raise ValueError("ansys_unit must be 'mm_ton' or 'si'.")
 
     target_ids = (
         [int(tok.strip()) for tok in target_bodies.split(",") if tok.strip()]
         if target_bodies.strip()
         else None
     )
-    parsed = load_dxf_cross_section(dxf_path, unit=unit, target_indices_1based=target_ids)
+    parsed = load_dxf_cross_section(dxf_path, unit=dxf_unit, target_indices_1based=target_ids)
     bodies = parsed["bodies"]
-    n_tubes = parsed["n_tubes"]
+    n_targets = parsed["n_tubes"]
     n_heavy = parsed["n_heavy"]
 
+    # Solve 2D Laplace BEM internally in SI (m, kg) -> ma_si [kg/m]
     solver = Laplace2DBEMSolver(bodies, rho=rho)
     bem_res = solver.solve_added_mass()
-    ma = bem_res["M_a"]
+    ma_si = bem_res["M_a"]  # [kg/m]
+    dof_names = bem_res["dof_names"]
 
-    # Export verification plot of detected DXF loops
+    # Acoustic incompressibility validity check based on SONC and characteristic vessel diameter
+    d_vessel_m = 2.0 * np.sqrt(bodies[-1].area / np.pi)
+    f_cavity_hz = sonc / (2.0 * max(d_vessel_m, 1e-6))
+    if parsed["tube_meta"]:
+        d_local_m = float(np.max([tm["od_mm"] for tm in parsed["tube_meta"]])) * 1e-3
+    else:
+        d_local_m = 0.25 * d_vessel_m
+    f_incomp_local_hz = sonc / (8.0 * max(d_local_m, 1e-6))
+
+    # Unit conversion for ANSYS outputs
+    is_mm = ansys_unit == "mm_ton"
+    # 1 kg/m = 1e-3 ton / 1e3 mm = 1e-6 ton/mm
+    ma_per_len_out = ma_si * 1e-6 if is_mm else ma_si
+    ma_unit_str = "ton/mm" if is_mm else "kg/m"
+    mass_unit_str = "ton" if is_mm else "kg"
+    len_unit_str = "mm" if is_mm else "m"
+
     base_name = os.path.splitext(os.path.basename(dxf_path))[0]
     if not out_dir:
         out_dir = os.path.dirname(os.path.abspath(dxf_path))
     os.makedirs(out_dir, exist_ok=True)
 
+    # 1. Cross-section verification plot
     fig, ax = plt.subplots(figsize=(6.8, 6.4), dpi=150)
-    for reason, lp in parsed["ignored_loops"]:
+    for _, lp in parsed["ignored_loops"]:
         pts_mm = lp.vertices * 1e3
         ax.add_patch(Polygon(pts_mm, closed=True, fill=False, edgecolor="orange", ls="--", lw=1.1))
     for b in bodies:
@@ -144,99 +181,108 @@ def run_dxf_pipeline(
         if b.is_outer:
             ax.add_patch(Polygon(pts_mm, closed=True, fill=False, edgecolor="black", lw=2.2))
         else:
-            is_tube = b.name.startswith(("Tube", "Target"))
-            fc = "#63b3ed" if is_tube else "#4a5568"
+            is_tgt = b.name.startswith(("Tube", "Target"))
+            fc = "#63b3ed" if is_tgt else "#4a5568"
             ax.add_patch(Polygon(pts_mm, closed=True, facecolor=fc, edgecolor="black", lw=1.2, alpha=0.85))
             cx, cy = np.mean(pts_mm, axis=0)
             ax.text(cx, cy, b.name, ha="center", va="center", fontsize=8, fontweight="bold",
-                    color="black" if is_tube else "white")
+                    color="black" if is_tgt else "white")
 
     ax.autoscale_view()
     ax.set_aspect("equal")
     ax.set_xlabel("X [mm]")
     ax.set_ylabel("Y [mm]")
     ax.set_title(
-        f"DXF Auto-Detection Check: {base_name}\n"
-        f"Tubes={n_tubes}, Heavy={n_heavy}, Auto-Ignored Bores/Outer={len(parsed['ignored_loops'])}"
+        f"DXF Verification: {base_name}\n"
+        f"Targets={n_targets}, Surrounding={n_heavy}, Auto-Ignored={len(parsed['ignored_loops'])}"
     )
     ax.grid(True, alpha=0.3)
     fig_path = os.path.join(out_dir, f"{base_name}_dxf_check.png")
     fig.savefig(fig_path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    # Dry vs Wet modal screening for detected tubes
-    modal_summary = {}
-    if n_tubes > 0:
-        avg_od_m = float(np.mean([tm["od_mm"] for tm in parsed["tube_meta"]])) * 1e-3
-        tube_prop = TubeProperties(
-            outer_diameter=avg_od_m,
-            wall_thickness=tube_thickness_mm * 1e-3,
-            length=length_m,
-            internal_fluid_density=rho,
-        )
-        ma_ss = ma[: 2 * n_tubes, : 2 * n_tubes]
-        beam = MultiTubeBeamFSI(tube_prop, n_tubes=n_tubes, n_elem=max(n_stations - 1, 8), bc=bc, ma_ss_per_length=ma_ss)
-        dry_f = beam.solve_modal(wet=False, n_modes=min(6, 2 * n_tubes))["freqs_hz"]
-        wet_f = beam.solve_modal(wet=True, n_modes=min(6, 2 * n_tubes))["freqs_hz"]
-        modal_summary = {
-            "bc": bc,
-            "tube_od_mm": round(avg_od_m * 1e3, 2),
-            "dry_f1_hz": round(float(dry_f[0]), 3),
-            "wet_cluster_min_hz": round(float(wet_f[0]), 3),
-            "wet_cluster_max_hz": round(float(wet_f[-1]), 3),
-            "freq_drop_pct": round(100.0 * (1.0 - float(wet_f[0]) / float(dry_f[0])), 2),
-        }
+    # 2. Pure per-unit-length added mass matrix CSV (independent of length/BC/element type!)
+    csv_path = os.path.join(out_dir, f"{base_name}_Ma_per_{len_unit_str}.csv")
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow([f"DOF [{ma_unit_str}]"] + dof_names)
+        for name, row in zip(dof_names, ma_per_len_out):
+            writer.writerow([name] + [f"{val:.8e}" for val in row])
 
-    # Export ANSYS MATRIX27 macro with Dummy Nodes (+ optional RBE3 scaffold)
-    z_stations = np.linspace(0.0, length_m, n_stations)
+    # 3. ANSYS MATRIX27 macro
+    if dz is not None:
+        stations_out = np.array([0.0], dtype=float)
+        # Single station with exact slice thickness `dz`
+        ma_for_export = ma_per_len_out * float(dz)
+    elif n_stations <= 1:
+        stations_out = np.array([0.0], dtype=float)
+        ma_for_export = ma_per_len_out * float(length)
+    else:
+        stations_out = np.linspace(0.0, float(length), int(n_stations))
+        ma_for_export = ma_per_len_out
+
     node_id_table = np.array(
-        [[(b + 1) * 1000 + (k + 1) for b in range(len(bodies))] for k in range(n_stations)],
+        [[(b + 1) * 1000 + (k + 1) for b in range(len(bodies))] for k in range(len(stations_out))],
         dtype=int,
     )
     raw_mac, mac_summary = export_matrix27_apdl_macro(
-        ma_per_length=ma,
+        ma_per_length=ma_for_export,
         body_names=[b.name for b in bodies],
-        z_stations=z_stations,
+        z_stations=stations_out,
         node_id_table=node_id_table,
         prune_rel_tol=prune_tol,
-        title=f"DXF-Derived FSI MATRIX27 ({base_name})",
+        title=f"DXF-Derived FSI MATRIX27 ({base_name}, unit={ansys_unit})",
     )
-    full_mac = _append_dummy_and_rbe3_scaffold(
-        raw_mac, bodies, n_tubes, z_stations, node_id_table, ansys_mode
+    full_mac = _prepend_dummy_nodes_header(
+        raw_mac, bodies, n_targets, stations_out, node_id_table, ansys_unit, rho, sonc
     )
     mac_path = os.path.join(out_dir, f"{base_name}_matrix27.mac")
     with open(mac_path, "w", encoding="utf-8") as f:
         f.write(full_mac)
 
-    # Tube coupling ratios summary
+    # 4. Target coupling ratios summary (dimensionless, unit-independent!)
     coupling_table = []
     for i, tm in enumerate(parsed["tube_meta"]):
-        m1 = added_mass_isolated_cylinder(0.5 * tm["od_mm"] * 1e-3, rho)
+        m1_si = added_mass_isolated_cylinder(0.5 * tm["od_mm"] * 1e-3, rho)
         row = {
-            "tube": tm["name"],
-            "self_Mxx_over_M1": round(float(ma[2 * i, 2 * i] / m1), 4),
-            "self_Myy_over_M1": round(float(ma[2 * i + 1, 2 * i + 1] / m1), 4),
+            "target": tm["name"],
+            "self_Mxx_over_M1": round(float(ma_si[2 * i, 2 * i] / m1_si), 4),
+            "self_Myy_over_M1": round(float(ma_si[2 * i + 1, 2 * i + 1] / m1_si), 4),
         }
         for h_i in range(n_heavy):
-            b_idx = n_tubes + h_i
-            row[f"to_{bodies[b_idx].name}_x_over_M1"] = round(float(ma[2 * i, 2 * b_idx] / m1), 4)
+            b_idx = n_targets + h_i
+            row[f"to_{bodies[b_idx].name}_x_over_M1"] = round(float(ma_si[2 * i, 2 * b_idx] / m1_si), 4)
         coupling_table.append(row)
 
     summary = {
         "dxf_file": dxf_path,
-        "fluid": fluid.name,
+        "unit_system": {
+            "ansys_unit": ansys_unit,
+            "length": len_unit_str,
+            "mass": mass_unit_str,
+            "ma_per_length": ma_unit_str,
+            "rho_kg_per_m3": rho,
+            "sonc_m_per_s": sonc,
+        },
+        "acoustic_validity": {
+            "f_incomp_local_hz": round(float(f_incomp_local_hz), 1),
+            "f_vessel_cavity_hz": round(float(f_cavity_hz), 1),
+        },
         "detected": {
-            "n_tubes": n_tubes,
-            "n_heavy": n_heavy,
+            "n_targets": n_targets,
+            "n_surrounding": n_heavy,
             "n_ignored_inner_or_outer": len(parsed["ignored_loops"]),
-            "tubes": parsed["tube_meta"],
-            "heavy": parsed["heavy_meta"],
+            "targets": parsed["tube_meta"],
+            "surrounding": parsed["heavy_meta"],
         },
         "bem_symmetry_error": bem_res["symmetry_error"],
-        "tube_coupling_ratios": coupling_table,
-        "modal_screening": modal_summary,
+        "target_coupling_ratios": coupling_table,
         "ansys_matrix27": mac_summary,
-        "outputs": {"check_plot": fig_path, "ansys_macro": mac_path},
+        "outputs": {
+            "check_plot": fig_path,
+            "ma_csv": csv_path,
+            "ansys_macro": mac_path,
+        },
     }
     json_path = os.path.join(out_dir, f"{base_name}_fsi_summary.json")
     with open(json_path, "w", encoding="utf-8") as f:
@@ -246,17 +292,22 @@ def run_dxf_pipeline(
 
 
 def main():
-    parser = argparse.ArgumentParser(description="SpaceClaim DXF -> 2D FSI BEM & ANSYS MATRIX27 CLI")
+    parser = argparse.ArgumentParser(
+        description="SpaceClaim DXF -> 2D Laplace BEM Added Mass & ANSYS MATRIX27 CLI (Default: mm, ton, N, MPa)"
+    )
     parser.add_argument("--dxf", type=str, default="", help="Input ASCII DXF file (if omitted, generates & runs sample)")
-    parser.add_argument("--unit", type=str, default="mm", help="DXF unit: mm (default), m, cm, inch")
-    parser.add_argument("--water", type=str, default="20C", help="Water condition: 20C (default) or 300C")
-    parser.add_argument("--length", type=float, default=1.20, help="Submerged tube length [m]")
-    parser.add_argument("--tube-thickness-mm", type=float, default=1.5, help="Tube wall thickness [mm]")
-    parser.add_argument("--bc", type=str, default="cantilever", choices=["cantilever", "pinned-pinned", "fixed-fixed"])
-    parser.add_argument("--n-stations", type=int, default=11, help="Number of axial stations for MATRIX27")
-    parser.add_argument("--ansys-mode", type=str, default="shell3d", choices=["beam", "shell3d"])
-    parser.add_argument("--target-bodies", type=str, default="", help="Comma-separated 1-based Body IDs (e.g. '1,3') to treat as local targets (works for plates/brackets too, no layers needed)")
-    parser.add_argument("--prune-tol", type=float, default=0.0, help="Relative coupling magnitude cutoff (e.g. 0.01 = 1%%) to omit weak MATRIX27 pairs while preserving exact diagonal self-mass")
+    parser.add_argument("--dxf-unit", type=str, default="mm", help="DXF drawing unit: mm (default), m, cm, inch")
+    parser.add_argument(
+        "--ansys-unit", type=str, default="mm_ton", choices=["mm_ton", "si"],
+        help="ANSYS consistent unit system: mm_ton (default: mm, ton, s, N, MPa) or si (m, kg, s, N, Pa)",
+    )
+    parser.add_argument("--rho", type=float, default=998.2, help="Fluid density DENS [kg/m^3] (default 998.2; auto-converted to ton/mm^3)")
+    parser.add_argument("--sonc", type=float, default=1482.0, help="Fluid speed of sound SONC [m/s] (default 1482.0; for acoustic limit check)")
+    parser.add_argument("--dz", type=float, default=None, help="Single slice thickness (mm for mm_ton, m for si) to generate 1 representative MATRIX27 set")
+    parser.add_argument("--length", type=float, default=1200.0, help="Total length (mm for mm_ton [default 1200], m for si) when --dz is not set")
+    parser.add_argument("--n-stations", type=int, default=11, help="Number of uniform axial stations along --length")
+    parser.add_argument("--target-bodies", type=str, default="", help="Comma-separated 1-based Body IDs (e.g. '1,3') to mark as local targets")
+    parser.add_argument("--prune-tol", type=float, default=0.0, help="Relative coupling cutoff (e.g. 0.01 = 1%%) to omit weak MATRIX27 pairs")
     parser.add_argument("--out-dir", type=str, default="", help="Output directory")
     args = parser.parse_args()
 
@@ -272,16 +323,16 @@ def main():
 
     summary = run_dxf_pipeline(
         dxf_path=dxf_path,
-        unit=args.unit,
-        water_mode=args.water,
-        length_m=args.length,
-        tube_thickness_mm=args.tube_thickness_mm,
-        bc=args.bc,
+        dxf_unit=args.dxf_unit,
+        ansys_unit=args.ansys_unit,
+        rho=args.rho,
+        sonc=args.sonc,
+        dz=args.dz,
+        length=args.length,
         n_stations=args.n_stations,
-        ansys_mode=args.ansys_mode,
-        out_dir=out_dir,
         target_bodies=args.target_bodies,
         prune_tol=args.prune_tol,
+        out_dir=out_dir,
     )
     print(json.dumps(summary, indent=2))
 
