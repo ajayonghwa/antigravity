@@ -193,6 +193,7 @@ def load_dxf_cross_section(
     snap_tol_mm: float = 0.2,
     tube_max_diameter_mm: Optional[float] = None,
     target_indices_1based: Optional[Sequence[int]] = None,
+    outer_has_wall: str = "auto",
 ) -> Dict[str, object]:
     """Parse an ASCII DXF 2D cross-section and build `Body2D` objects for `Laplace2DBEMSolver`.
 
@@ -362,28 +363,30 @@ def load_dxf_cross_section(
                 break
 
     # Identify outer fluid wall vs outer vessel exterior thickness:
-    # Top-level loop 0 is the outermost curve. If loop 0 has exactly ONE child that
-    # itself contains other internal loops, then loop 0 is the vessel's OUTSIDE wall
-    # and its child is the WETTED INNER wall of the vessel!
+    # Strip AT MOST ONE exterior wall (never keep looping into concentric inner cylinders!).
+    # In 'auto' mode, strip loop 0 only if it has 1 child `c` that itself has children AND
+    # the wall is a thin outer shell (area(c) / area(0) >= 0.70).
     root_idx = 0
     ignored_loops: List[Tuple[str, DXFLoop]] = []
-    while True:
-        children = [k for k in range(n_lp) if parent[k] == root_idx]
-        if len(children) == 1:
-            child = children[0]
-            grandchildren = [k for k in range(n_lp) if parent[k] == child]
-            if len(grandchildren) >= 1:
-                ignored_loops.append(("vessel_exterior_wall", loops[root_idx]))
-                root_idx = child
-                continue
-        break
+    children_0 = [k for k in range(n_lp) if parent[k] == 0]
+    if len(children_0) == 1:
+        c0 = children_0[0]
+        grandchildren_0 = [k for k in range(n_lp) if parent[k] == c0]
+        area_ratio_0 = loops[c0].area / max(loops[0].area, 1e-30)
+        should_strip = (
+            (outer_has_wall == "yes" and len(grandchildren_0) >= 1)
+            or (outer_has_wall == "auto" and len(grandchildren_0) >= 1 and area_ratio_0 >= 0.70)
+        )
+        if should_strip:
+            ignored_loops.append(("vessel_exterior_wall", loops[0]))
+            root_idx = c0
 
     outer_loop = loops[root_idx]
     internal_indices = [k for k in range(n_lp) if parent[k] == root_idx]
-    # Any loop deeper than internal_indices (e.g., hollow pipe inner bore!) is auto-ignored!
+    # Any loop deeper than internal_indices is recorded (handled either as empty bore or nested cavity)
     for k in range(n_lp):
         if k != root_idx and k not in internal_indices and not any(lp is loops[k] for _, lp in ignored_loops):
-            ignored_loops.append(("internal_bore_ignored", loops[k]))
+            ignored_loops.append(("internal_bore_or_nested", loops[k]))
 
     # Classify internal structures as Thin Tube vs Heavy Structure
     max_p_m = max_panel_mm * 1e-3
@@ -467,6 +470,140 @@ def load_dxf_cross_section(
         "heavy_meta": heavy_meta,
         "outer_area_mm2": round(outer_body.area * 1e6, 2),
         "ignored_loops": ignored_loops,
+        "_loops": loops,
+        "_parent": parent,
+        "_root_idx": root_idx,
+    }
+
+
+def solve_dxf_multi_cavity_bem(
+    filepath: str,
+    rho: float = 998.2,
+    unit: str = "mm",
+    circle_panels: int = 48,
+    max_panel_mm: float = 5.0,
+    min_edge_mm: float = 0.2,
+    snap_tol_mm: float = 0.2,
+    outer_has_wall: str = "auto",
+    dry_body_indices_1based: Optional[Sequence[int]] = None,
+) -> Dict[str, object]:
+    """Solve arbitrary nested multi-annulus fluid cavities from a single 2D DXF.
+
+    Handles:
+    - Single fluid cavity (standard case)
+    - Multi-layer nested concentric cylinders (e.g. Vessel -> Core Barrel -> Inner Tubes):
+      automatically discovers every nested fluid cavity containing inner bodies, solves
+      2D BEM on each independent fluid cavity, and superposes the added mass matrices
+      onto the shared physical solid bodies (outer face + inner face = same body DOFs!).
+    - Dry (air/vacuum) solid interiors: empty bores (no children inside) are automatically
+      skipped, and any solid listed in `dry_body_indices_1based` has its interior
+      treated as DRY (no fluid cavity solved inside it even if inner structures exist!).
+    """
+    from fsi_ver0.laplace_2d import Laplace2DBEMSolver
+
+    parsed = load_dxf_cross_section(
+        filepath, unit=unit, circle_panels=circle_panels,
+        max_panel_mm=max_panel_mm, min_edge_mm=min_edge_mm,
+        snap_tol_mm=snap_tol_mm, outer_has_wall=outer_has_wall,
+    )
+    loops: List[DXFLoop] = parsed["_loops"]
+    parent: List[int] = parsed["_parent"]
+    root_idx: int = parsed["_root_idx"]
+    n_lp = len(loops)
+    max_p_m = max_panel_mm * 1e-3
+    min_e_m = min_edge_mm * 1e-3
+
+    dry_set = set(int(i) for i in dry_body_indices_1based) if dry_body_indices_1based else set()
+
+    # Build physical solid body registry (each physical body gets a unique ID 0..N_phys-1).
+    # Body 0..N_int-1 = internal solids discovered recursively; last body = Outer Vessel.
+    phys_names: List[str] = []
+    phys_outer_loop: List[int] = []
+    # Map: cavity_outer_loop_idx -> physical_body_id
+    cavities: List[Tuple[int, int, List[Tuple[int, int]]]] = []
+    # Each entry: (cavity_outer_loop_idx, outer_phys_id, [(inner_loop_idx, inner_phys_id), ...])
+
+    def _to_body2d(lp_idx: int, name: str, is_outer: bool) -> Body2D:
+        lp = loops[lp_idx]
+        verts = lp.vertices if lp.is_circle else resample_closed_polygon(lp.vertices, max_p_m, min_e_m)
+        return Body2D(name=name, vertices=verts, is_outer=is_outer)
+
+    # First register Vessel as physical body 0 temporarily (will reorder Vessel to last at end)
+    vessel_phys_id = 0
+    phys_names.append("Vessel")
+    phys_outer_loop.append(root_idx)
+
+    # BFS/DFS over fluid cavities starting from root_idx
+    queue: List[Tuple[int, int]] = [(root_idx, vessel_phys_id)]
+    internal_counter = 0
+
+    while queue:
+        cav_outer_lp, cav_outer_pid = queue.pop(0)
+        child_solids = [k for k in range(n_lp) if parent[k] == cav_outer_lp]
+        if not child_solids:
+            continue
+
+        cavity_inners: List[Tuple[int, int]] = []
+        for s_lp in child_solids:
+            internal_counter += 1
+            pid = len(phys_names)
+            phys_names.append(f"Body{internal_counter}")
+            phys_outer_loop.append(s_lp)
+            cavity_inners.append((s_lp, pid))
+
+            # Check if this solid `s_lp` has an inner wall loop that itself contains structures
+            if internal_counter not in dry_set:
+                inner_walls = [k for k in range(n_lp) if parent[k] == s_lp]
+                for iw_lp in inner_walls:
+                    inner_children = [k for k in range(n_lp) if parent[k] == iw_lp]
+                    if inner_children:
+                        # Active nested fluid cavity inside solid `pid`!
+                        queue.append((iw_lp, pid))
+
+        cavities.append((cav_outer_lp, cav_outer_pid, cavity_inners))
+
+    # Reorder physical bodies so internal bodies are 0..N-2 and Vessel is last (N-1)
+    n_phys = len(phys_names)
+    perm = list(range(1, n_phys)) + [0]  # old_pid order
+    old_to_new = {old: new for new, old in enumerate(perm)}
+    ordered_names = [phys_names[old] for old in perm]
+
+    ma_global = np.zeros((2 * n_phys, 2 * n_phys), dtype=float)
+    cavity_reports = []
+
+    for cav_idx, (cav_outer_lp, cav_outer_pid, inner_list) in enumerate(cavities):
+        bem_bodies = [_to_body2d(lp_i, phys_names[pid], is_outer=False) for lp_i, pid in inner_list]
+        bem_bodies.append(_to_body2d(cav_outer_lp, phys_names[cav_outer_pid], is_outer=True))
+        bem_pids = [old_to_new[pid] for _, pid in inner_list] + [old_to_new[cav_outer_pid]]
+
+        res_c = Laplace2DBEMSolver(bem_bodies, rho=rho).solve_added_mass()
+        ma_c = res_c["M_a"]
+
+        # Superpose cavity M_a into unified global M_a!
+        dof_map = []
+        for new_pid in bem_pids:
+            dof_map.extend([2 * new_pid, 2 * new_pid + 1])
+        ma_global[np.ix_(dof_map, dof_map)] += ma_c
+
+        cavity_reports.append({
+            "cavity_id": cav_idx + 1,
+            "outer_body": ordered_names[old_to_new[cav_outer_pid]],
+            "inner_bodies": [ordered_names[old_to_new[pid]] for _, pid in inner_list],
+            "symmetry_error": res_c["symmetry_error"],
+        })
+
+    ma_global = 0.5 * (ma_global + ma_global.T)
+    dof_names = []
+    for nm in ordered_names:
+        dof_names.extend([f"{nm}_x", f"{nm}_y"])
+
+    return {
+        "M_a": ma_global,
+        "body_names": ordered_names,
+        "dof_names": dof_names,
+        "n_cavities": len(cavities),
+        "cavities": cavity_reports,
+        "dry_bodies_1based": sorted(dry_set),
     }
 
 

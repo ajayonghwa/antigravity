@@ -1,0 +1,186 @@
+{
+  "dxf_file": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/examples/practice_dxf/test_2d_reactor_internals.dxf",
+  "diagnostics": {
+    "overall": "PASS",
+    "checks": [
+      {
+        "check": "Panel Resolution vs Min Gap (L_panel <= g/2)",
+        "status": "PASS",
+        "detail": "max_panel=5.00 mm, min_gap=26.29 mm"
+      },
+      {
+        "check": "Matrix Symmetry (< 1%)",
+        "status": "PASS",
+        "detail": "sym_err=0.0303%"
+      },
+      {
+        "check": "Positive Definiteness (min_eig > 0)",
+        "status": "PASS",
+        "detail": "min_eig=4.39619e-01 kg/m"
+      },
+      {
+        "check": "3D/2D Fluid Mass Conservation (< 1.5%)",
+        "status": "PASS",
+        "detail": "err=0.1645%"
+      },
+      {
+        "check": "Acoustic Incompressibility (f=200 Hz << f_cav)",
+        "status": "PASS",
+        "detail": "f_cavity=1482.0 Hz (SONC=1482 m/s)"
+      }
+    ],
+    "min_gap_mm": 26.291,
+    "max_internal_panel_mm": 5.0,
+    "fluid_mass_err_pct": 0.1645
+  },
+  "unit_system": {
+    "ansys_unit": "mm_ton",
+    "length": "mm",
+    "mass": "ton",
+    "ma_per_length": "ton/mm",
+    "rho_kg_per_m3": 998.2,
+    "sonc_m_per_s": 1482.0
+  },
+  "acoustic_validity": {
+    "f_incomp_local_hz": 6616.1,
+    "f_vessel_cavity_hz": 1482.0
+  },
+  "detected": {
+    "n_targets": 6,
+    "n_surrounding": 2,
+    "n_ignored_inner_or_outer": 7,
+    "targets": [
+      {
+        "body_id": 3,
+        "name": "Tube1_B3",
+        "is_circle": true,
+        "cx_mm": -10.0,
+        "cy_mm": 0.0,
+        "od_mm": 28.0,
+        "area_mm2": 615.75
+      },
+      {
+        "body_id": 4,
+        "name": "Tube2_B4",
+        "is_circle": true,
+        "cx_mm": -10.0,
+        "cy_mm": 55.0,
+        "od_mm": 28.0,
+        "area_mm2": 615.75
+      },
+      {
+        "body_id": 5,
+        "name": "Tube3_B5",
+        "is_circle": true,
+        "cx_mm": 50.0,
+        "cy_mm": 0.0,
+        "od_mm": 28.0,
+        "area_mm2": 615.75
+      },
+      {
+        "body_id": 6,
+        "name": "Tube4_B6",
+        "is_circle": true,
+        "cx_mm": 50.0,
+        "cy_mm": 55.0,
+        "od_mm": 28.0,
+        "area_mm2": 615.75
+      },
+      {
+        "body_id": 7,
+        "name": "Tube5_B7",
+        "is_circle": true,
+        "cx_mm": -10.0,
+        "cy_mm": -55.0,
+        "od_mm": 28.0,
+        "area_mm2": 615.75
+      },
+      {
+        "body_id": 8,
+        "name": "Tube6_B8",
+        "is_circle": true,
+        "cx_mm": 50.0,
+        "cy_mm": -55.0,
+        "od_mm": 28.0,
+        "area_mm2": 615.75
+      }
+    ],
+    "surrounding": [
+      {
+        "body_id": 1,
+        "name": "Heavy1_B1",
+        "cx_mm": -118.006,
+        "cy_mm": -0.0,
+        "area_mm2": 19950.0
+      },
+      {
+        "body_id": 2,
+        "name": "Heavy2_B2",
+        "cx_mm": 142.5,
+        "cy_mm": -100.0,
+        "area_mm2": 1350.0
+      }
+    ]
+  },
+  "bem_symmetry_error": 0.00030296925417584513,
+  "target_coupling_ratios": [
+    {
+      "target": "Tube1_B3",
+      "self_Mxx_over_M1": 1.0713,
+      "self_Myy_over_M1": 1.0445,
+      "to_Heavy1_B1_x_over_M1": -1.5059,
+      "to_Heavy2_B2_x_over_M1": 0.0037
+    },
+    {
+      "target": "Tube2_B4",
+      "self_Mxx_over_M1": 1.065,
+      "self_Myy_over_M1": 1.0656,
+      "to_Heavy1_B1_x_over_M1": -1.4344,
+      "to_Heavy2_B2_x_over_M1": 0.0131
+    },
+    {
+      "target": "Tube3_B5",
+      "self_Mxx_over_M1": 1.0492,
+      "self_Myy_over_M1": 1.0424,
+      "to_Heavy1_B1_x_over_M1": -0.733,
+      "to_Heavy2_B2_x_over_M1": 0.0216
+    },
+    {
+      "target": "Tube4_B6",
+      "self_Mxx_over_M1": 1.0346,
+      "self_Myy_over_M1": 1.0367,
+      "to_Heavy1_B1_x_over_M1": -0.54,
+      "to_Heavy2_B2_x_over_M1": 0.0236
+    },
+    {
+      "target": "Tube5_B7",
+      "self_Mxx_over_M1": 1.0649,
+      "self_Myy_over_M1": 1.0667,
+      "to_Heavy1_B1_x_over_M1": -1.4363,
+      "to_Heavy2_B2_x_over_M1": -0.0143
+    },
+    {
+      "target": "Tube6_B8",
+      "self_Mxx_over_M1": 1.0359,
+      "self_Myy_over_M1": 1.0403,
+      "to_Heavy1_B1_x_over_M1": -0.5338,
+      "to_Heavy2_B2_x_over_M1": -0.0223
+    }
+  ],
+  "ansys_matrix27": {
+    "n_stations": 11,
+    "n_bodies": 9,
+    "total_matrix27_elements": 396,
+    "full_unpruned_elements": 396,
+    "prune_rel_tol": 0.0,
+    "max_reconstruction_rel_error": 6.481812083039661e-19,
+    "max_symmetry_error": 0.0,
+    "min_eigenvalue_kg": 2.6377122117618008e-05,
+    "passed": true
+  },
+  "outputs": {
+    "check_plot": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/test_2d_reactor_internals_dxf_check.png",
+    "ma_csv": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/test_2d_reactor_internals_Ma_per_mm.csv",
+    "ansys_macro": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/test_2d_reactor_internals_matrix27.mac"
+  }
+}

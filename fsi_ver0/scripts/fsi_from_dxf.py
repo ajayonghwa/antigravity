@@ -61,12 +61,15 @@ def _prepend_dummy_nodes_header(
         f"!   Fluid DENS = {rho_disp}, SONC = {sonc_disp}",
         "! -------------------------------------------------------------------------",
         "! Usage in ANSYS MAPDL / Mechanical Command Snippet:",
-        "!   - Target nodes (1001..): connect to BEAM188 nodes OR RBE3 pilot nodes",
+        "!   - Uses *GET, FSI_NOFF / FSI_ETOFF / FSI_ROFF so IDs NEVER collide",
+        "!     with existing nodes, element types, or real constants in your model!",
+        "!   - Target nodes: connect to BEAM188 nodes OR RBE3 pilot nodes",
         "!   - Modal Analysis:     D, FSI_DUMMY_NODES, ALL, 0   (fix dummy nodes)",
         "!   - Transient/Harmonic: Apply global u_L(z_k, t) as D BC on dummy nodes",
         "!     -> MATRIX27 automatically applies -M_a,sL * u_ddot_L(z_k, t)!",
         "! =========================================================================",
         "/PREP7",
+        "*GET, FSI_NOFF, NODE, 0, NUM, MAX   ! Collision-free node ID offset",
         f"! Dummy Nodes for Surrounding Structures & Vessel (coords in {len_label})",
     ]
     dummy_nids = []
@@ -77,16 +80,30 @@ def _prepend_dummy_nodes_header(
         for k, zk in enumerate(stations_out):
             nid = int(node_id_table[k, b_idx])
             dummy_nids.append(nid)
-            header.append(f"N, {nid}, {cx:.6f}, {cy:.6f}, {float(zk):.6f}")
+            header.append(f"N, FSI_NOFF+{nid}, {cx:.6f}, {cy:.6f}, {float(zk):.6f}")
 
     header.append("NSEL, NONE")
     for nid in dummy_nids:
-        header.append(f"NSEL, A, NODE, , {nid}")
+        header.append(f"NSEL, A, NODE, , FSI_NOFF+{nid}")
     header.append("CM, FSI_DUMMY_NODES, NODE")
     header.append("ALLSEL, ALL")
     header.append("")
 
-    return "\n".join(header) + "\n" + macro_text
+    # Apply FSI_NOFF+ offset to dummy node references inside E, NodeI, NodeJ lines
+    dummy_set = set(dummy_nids)
+    patched_lines = []
+    for line in macro_text.splitlines():
+        if line.startswith("E, "):
+            parts = [p.strip() for p in line[3:].split(",")]
+            if len(parts) == 2:
+                ni, nj = int(parts[0]), int(parts[1])
+                si = f"FSI_NOFF+{ni}" if ni in dummy_set else f"{ni}"
+                sj = f"FSI_NOFF+{nj}" if nj in dummy_set else f"{nj}"
+                patched_lines.append(f"E, {si}, {sj}")
+                continue
+        patched_lines.append(line)
+
+    return "\n".join(header) + "\n" + "\n".join(patched_lines) + "\n"
 
 
 def run_dxf_pipeline(

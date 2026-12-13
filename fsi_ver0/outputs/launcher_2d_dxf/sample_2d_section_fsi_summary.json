@@ -1,0 +1,143 @@
+{
+  "dxf_file": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/sample_2d_section.dxf",
+  "diagnostics": {
+    "overall": "PASS",
+    "checks": [
+      {
+        "check": "Panel Resolution vs Min Gap (L_panel <= g/2)",
+        "status": "PASS",
+        "detail": "max_panel=5.00 mm, min_gap=22.98 mm"
+      },
+      {
+        "check": "Matrix Symmetry (< 1%)",
+        "status": "PASS",
+        "detail": "sym_err=0.0171%"
+      },
+      {
+        "check": "Positive Definiteness (min_eig > 0)",
+        "status": "PASS",
+        "detail": "min_eig=3.68423e-01 kg/m"
+      },
+      {
+        "check": "3D/2D Fluid Mass Conservation (< 1.5%)",
+        "status": "PASS",
+        "detail": "err=0.1625%"
+      },
+      {
+        "check": "Acoustic Incompressibility (f=200 Hz << f_cav)",
+        "status": "PASS",
+        "detail": "f_cavity=1852.5 Hz (SONC=1482 m/s)"
+      }
+    ],
+    "min_gap_mm": 22.983,
+    "max_internal_panel_mm": 5.0,
+    "fluid_mass_err_pct": 0.1625
+  },
+  "unit_system": {
+    "ansys_unit": "mm_ton",
+    "length": "mm",
+    "mass": "ton",
+    "ma_per_length": "ton/mm",
+    "rho_kg_per_m3": 998.2,
+    "sonc_m_per_s": 1482.0
+  },
+  "acoustic_validity": {
+    "f_incomp_local_hz": 7718.8,
+    "f_vessel_cavity_hz": 1852.5
+  },
+  "detected": {
+    "n_targets": 4,
+    "n_surrounding": 1,
+    "n_ignored_inner_or_outer": 5,
+    "targets": [
+      {
+        "body_id": 2,
+        "name": "Tube1_B2",
+        "is_circle": true,
+        "cx_mm": 15.0,
+        "cy_mm": -50.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      },
+      {
+        "body_id": 3,
+        "name": "Tube2_B3",
+        "is_circle": true,
+        "cx_mm": 15.0,
+        "cy_mm": 50.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      },
+      {
+        "body_id": 4,
+        "name": "Tube3_B4",
+        "is_circle": true,
+        "cx_mm": 15.0,
+        "cy_mm": 0.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      },
+      {
+        "body_id": 5,
+        "name": "Tube4_B5",
+        "is_circle": true,
+        "cx_mm": 75.0,
+        "cy_mm": 0.0,
+        "od_mm": 24.0,
+        "area_mm2": 452.39
+      }
+    ],
+    "surrounding": [
+      {
+        "body_id": 1,
+        "name": "Heavy1_B1",
+        "cx_mm": -79.241,
+        "cy_mm": -9.241,
+        "area_mm2": 12825.0
+      }
+    ]
+  },
+  "bem_symmetry_error": 0.00017063031925019714,
+  "target_coupling_ratios": [
+    {
+      "target": "Tube1_B2",
+      "self_Mxx_over_M1": 1.0634,
+      "self_Myy_over_M1": 1.071,
+      "to_Heavy1_B1_x_over_M1": -0.9295
+    },
+    {
+      "target": "Tube2_B3",
+      "self_Mxx_over_M1": 1.0322,
+      "self_Myy_over_M1": 1.0272,
+      "to_Heavy1_B1_x_over_M1": -0.5602
+    },
+    {
+      "target": "Tube3_B4",
+      "self_Mxx_over_M1": 1.0551,
+      "self_Myy_over_M1": 1.046,
+      "to_Heavy1_B1_x_over_M1": -0.9578
+    },
+    {
+      "target": "Tube4_B5",
+      "self_Mxx_over_M1": 1.0195,
+      "self_Myy_over_M1": 1.0242,
+      "to_Heavy1_B1_x_over_M1": -0.3162
+    }
+  ],
+  "ansys_matrix27": {
+    "n_stations": 11,
+    "n_bodies": 6,
+    "total_matrix27_elements": 165,
+    "full_unpruned_elements": 165,
+    "prune_rel_tol": 0.0,
+    "max_reconstruction_rel_error": 3.767456105079159e-17,
+    "max_symmetry_error": 0.0,
+    "min_eigenvalue_kg": 2.2105406602622305e-05,
+    "passed": true
+  },
+  "outputs": {
+    "check_plot": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/sample_2d_section_dxf_check.png",
+    "ma_csv": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/sample_2d_section_Ma_per_mm.csv",
+    "ansys_macro": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/launcher_2d_dxf/sample_2d_section_matrix27.mac"
+  }
+}
