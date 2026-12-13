@@ -1,0 +1,66 @@
+! =========================================================================
+! Reference Template: ANSYS 3D Static Thermal Analogy (SOLID279 / SOLID90)
+!                     for Arbitrary 3D Hydrodynamic Added Mass Matrix M_a
+! =========================================================================
+! Mathematical Analogy:
+!   Steady-state heat conduction (k = 1):   div(grad T) = 0   in Fluid Volume
+!   Incompressible potential flow:          div(grad phi) = 0 in Fluid Volume
+!   Identical PDE! Only 1 scalar DOF (TEMP) per fluid node -> 10x-50x faster
+!   than coupled 3D acoustic FSI (FLUID220 + MODOPT, UNSYM)!
+!
+! Best Use Case:
+!   Perforated plates, complex 3D baffles, nozzles, or non-axisymmetric 3D
+!   internals where 2D strip theory and axisymmetric 3D do not apply.
+!
+! Unit Convention (mm, ton, s, N, MPa):
+!   - Fluid density RHO_F = 9.982e-10 [ton/mm^3] (water at 20 C)
+!   - Thermal conductivity KXX = 1.0 (dimensionless unity)
+!   - Heat flux HFLUX on moving body j surface = -(n . e_j)
+!     (In ANSYS: positive HFLUX = heat INTO fluid = -dT/dn_fluid = +dT/dn_solid)
+!   - Resulting temperature T == velocity potential phi [mm^2/s per mm/s]
+!   - Added mass M_{a, ij} [ton] = RHO_F * sum_{faces on Body i} (T_face * (n_i . e_i) * Area_face)
+! =========================================================================
+
+/PREP7
+! 1. Thermal 3D quadratic solid element for fluid volume ONLY (structures are subtracted holes!)
+ET, 1, SOLID279          ! 20-node thermal brick/tet (or SOLID90)
+MP, KXX, 1, 1.0          ! Unit thermal conductivity -> nabla^2(T) = 0
+
+! (User meshes 3D fluid cavity volume after Boolean subtracting all internal structures)
+! VMESH, ALL
+
+! Optional: Free-surface zero dynamic pressure (phi = 0 -> TEMP = 0)
+! NSEL, S, LOC, Z, Z_FREE_SURFACE
+! D, ALL, TEMP, 0.0
+! If fully enclosed (no free surface), pin ONE arbitrary fluid node to TEMP = 0
+! to remove the constant potential nullspace (does NOT affect M_a!):
+! D, 1, TEMP, 0.0
+ALLSEL, ALL
+FINISH
+
+! -------------------------------------------------------------------------
+! 2. Loop over each body j and direction (X, Y, Z) -> static thermal solve
+! -------------------------------------------------------------------------
+! Example: Body 1 moving in +X direction (unit velocity e_x = (1, 0, 0)):
+!   On Body 1 wet surface faces: apply HFLUX = n_x (outward normal of solid!)
+!   On all other bodies & vessel walls: adiabatic (HFLUX = 0, default!)
+!
+! /SOLU
+! ANTYPE, STATIC
+! CMSEL, S, SURF_BODY1_ELEMS    ! Surface effect elements (SURF152) on Body 1
+! *DO, IEL, 1, N_BODY1_FACES
+!   ! Get face outward normal nx and apply SF, EL_ID, HFLUX, nx
+! *ENDDO
+! ALLSEL, ALL
+! SOLVE
+! FINISH
+!
+! -------------------------------------------------------------------------
+! 3. Post-process M_{a, ij} = RHO_F * Integral_{Body i}(TEMP * n_i . e_i dA)
+! -------------------------------------------------------------------------
+! /POST1
+! SET, LAST
+! RHO_F = 9.982e-10            ! ton/mm^3
+! ! For each body i (1..N_bodies):
+! !   Integrate TEMP * nx * Area over wet surface of Body i -> M_a(i, j) [ton]
+! ! Export resulting N x N matrix to CSV or feed into MATRIX27 / APDL Math!

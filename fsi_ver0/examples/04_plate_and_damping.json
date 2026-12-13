@@ -1,0 +1,29 @@
+{
+  "mode": "plate_and_damping",
+  "ansys_unit": "mm_ton",
+  "rho": 998.2,
+  "sonc": 1482.0,
+  "circular_plate": {
+    "radius_mm": 200.0,
+    "thickness_mm": 5.0,
+    "bc": "clamped",
+    "wetted_sides": 2,
+    "gap_to_wall_mm": 20.0
+  },
+  "rectangular_plate": {
+    "length_a_mm": 300.0,
+    "width_b_mm": 400.0,
+    "thickness_mm": 6.0,
+    "bc": "simply-supported",
+    "wetted_sides": 2,
+    "gap_to_wall_mm": null
+  },
+  "annular_damping": {
+    "r_inner_mm": 25.0,
+    "r_outer_mm": 27.0,
+    "freq_hz": 15.0,
+    "m_struct_kg_per_m": 3.0,
+    "dz_mm": 100.0
+  },
+  "out_dir": "outputs/launcher_plate_damping"
+}

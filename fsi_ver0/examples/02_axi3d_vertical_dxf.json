@@ -1,0 +1,11 @@
+{
+  "mode": "axi_3d_dxf",
+  "dxf": "outputs/axi_dxf_demo/sample_axi_vessel_disk_coil.dxf",
+  "dxf_unit": "mm",
+  "ansys_unit": "mm_ton",
+  "rho": 998.2,
+  "sonc": 1482.0,
+  "direction": "both",
+  "axis_x_mm": null,
+  "out_dir": "outputs/launcher_axi3d_dxf"
+}

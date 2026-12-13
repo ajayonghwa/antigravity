@@ -1,0 +1,12 @@
+{
+  "mode": "2d_dxf",
+  "dxf": "outputs/dxf_demo/sample_spaceclaim_L_baffle.dxf",
+  "dxf_unit": "mm",
+  "ansys_unit": "mm_ton",
+  "rho": 998.2,
+  "sonc": 1482.0,
+  "dz": 100.0,
+  "target_bodies": "",
+  "prune_tol": 0.01,
+  "out_dir": "outputs/launcher_2d_dxf"
+}

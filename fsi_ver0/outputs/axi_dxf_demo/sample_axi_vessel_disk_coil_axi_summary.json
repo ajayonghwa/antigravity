@@ -1,0 +1,66 @@
+{
+  "dxf_file": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/axi_dxf_demo/sample_axi_vessel_disk_coil.dxf",
+  "section_mode": "full_symmetric_section",
+  "detected_axis_x_mm": 50.0,
+  "unit_system": {
+    "ansys_unit": "mm_ton",
+    "mass": "ton",
+    "length": "mm",
+    "rho_kg_per_m3": 998.2,
+    "sonc_m_per_s": 1482.0
+  },
+  "direction": "both",
+  "acoustic_cavity_limit_hz": 1235.0,
+  "bodies": [
+    {
+      "name": "AxiBody1",
+      "type": "on_axis_solid",
+      "r_max_mm": 130.0,
+      "z_center_mm": -0.0,
+      "volume_cm3": 11680.44
+    },
+    {
+      "name": "AxiBody2",
+      "type": "on_axis_solid",
+      "r_max_mm": 170.0,
+      "z_center_mm": -197.5,
+      "volume_cm3": 2269.8
+    },
+    {
+      "name": "Ring3",
+      "type": "torus_ring",
+      "r_center_mm": 160.0,
+      "z_center_mm": -50.0,
+      "volume_cm3": 315.83
+    },
+    {
+      "name": "Ring4",
+      "type": "torus_ring",
+      "r_center_mm": 160.0,
+      "z_center_mm": -0.0,
+      "volume_cm3": 315.83
+    },
+    {
+      "name": "Ring5",
+      "type": "torus_ring",
+      "r_center_mm": 160.0,
+      "z_center_mm": 50.0,
+      "volume_cm3": 315.83
+    }
+  ],
+  "fluid_mass_conservation_err_pct": {
+    "vertical_Z": 0.0908,
+    "lateral_XY": 0.043
+  },
+  "matrix27": {
+    "n_elements": 15,
+    "max_reconstruction_rel_error": 0.0,
+    "passed": true
+  },
+  "outputs": {
+    "check_plot": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/axi_dxf_demo/sample_axi_vessel_disk_coil_axi_dxf_check.png",
+    "ma_vertical_csv": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/axi_dxf_demo/sample_axi_vessel_disk_coil_Ma_vertical_Z_ton.csv",
+    "ma_lateral_csv": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/axi_dxf_demo/sample_axi_vessel_disk_coil_Ma_lateral_XY_ton.csv",
+    "ansys_macro": "/Users/yonghwaheo/Documents/antigravity/fsi_ver0/outputs/axi_dxf_demo/sample_axi_vessel_disk_coil_axi_matrix27.mac"
+  }
+}

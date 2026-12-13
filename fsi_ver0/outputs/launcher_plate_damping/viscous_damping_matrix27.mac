@@ -1,0 +1,19 @@
+! =========================================================================
+! Viscous Fluid Damping MATRIX27 (KEYOPT(3)=5) — Units: N*s/mm (mm, ton, s, N, MPa)
+! Node I=1001 <-> Node J=2001, C_node = 2.039375e-02
+! =========================================================================
+/PREP7
+ET, 275, MATRIX27
+KEYOPT, 275, 2, 0    ! Symmetric
+KEYOPT, 275, 3, 5    ! 5 = Damping matrix
+KEYOPT, 275, 4, 0    ! Symmetric upper triangle (C1..C78)
+TYPE, 275
+R, 5001, 0.0
+RMODIF, 5001, 1, 2.03937482e-02
+RMODIF, 5001, 7, -2.03937482e-02
+RMODIF, 5001, 13, 2.03937482e-02
+RMODIF, 5001, 19, -2.03937482e-02
+RMODIF, 5001, 58, 2.03937482e-02
+RMODIF, 5001, 64, 2.03937482e-02
+REAL, 5001
+E, 1001, 2001

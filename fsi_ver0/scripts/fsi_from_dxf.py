@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 
 from fsi_ver0.analytical import added_mass_isolated_cylinder
 from fsi_ver0.ansys_bridge import export_matrix27_apdl_macro
+from fsi_ver0.diagnostics import evaluate_2d_bem_diagnostics
 from fsi_ver0.dxf_reader import load_dxf_cross_section, write_sample_spaceclaim_dxf
 from fsi_ver0.laplace_2d import Laplace2DBEMSolver
 
@@ -254,8 +255,13 @@ def run_dxf_pipeline(
             row[f"to_{bodies[b_idx].name}_x_over_M1"] = round(float(ma_si[2 * i, 2 * b_idx] / m1_si), 4)
         coupling_table.append(row)
 
+    diag = evaluate_2d_bem_diagnostics(
+        bodies=bodies, ma_si=ma_si, rho=rho, sonc=sonc, symmetry_error=bem_res["symmetry_error"]
+    )
+
     summary = {
         "dxf_file": dxf_path,
+        "diagnostics": diag,
         "unit_system": {
             "ansys_unit": ansys_unit,
             "length": len_unit_str,

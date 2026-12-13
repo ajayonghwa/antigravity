@@ -1,0 +1,32 @@
+{
+  "geometry": {
+    "r_cyl_mm": 200.0,
+    "r_vessel_mm": 350.0,
+    "r_coil_mm": 220.00000000000003,
+    "tube_od_mm": 20.0,
+    "g_over_D": 0.5,
+    "P_over_D": 2.0,
+    "pitch_angle_deg": 1.66,
+    "m1_ring_kg": 0.4335
+  },
+  "fluid_mass_conservation_error_pct": {
+    "m0_vertical": 0.1528,
+    "m1_lateral": 0.1353
+  },
+  "comparison_normalized_by_M1": {
+    "vertical_self_2d": 1.1848,
+    "vertical_self_3d_axi": 1.1607,
+    "radial_self_2d": 1.128,
+    "radial_self_3d_axi_eff": 1.1418,
+    "cyl_to_coil_cross_2d": -2.0547,
+    "cyl_to_coil_cross_3d_axi_eff": -0.8663,
+    "adj_turn_vertical_cross_2d": -0.1215,
+    "adj_turn_vertical_cross_3d_axi": -0.13
+  },
+  "raw_3d_ring3_kg": {
+    "M_zz_self_kg": 0.5031,
+    "M_xx_self_kg": 0.2475,
+    "M_xx_to_InnerCyl_kg": -0.1878,
+    "M_zz_to_InnerCyl_kg": 0.3898
+  }
+}

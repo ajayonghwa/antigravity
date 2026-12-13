@@ -1,0 +1,13 @@
+{
+  "mode": "helical_coil",
+  "r_inner_cyl_mm": 200.0,
+  "r_outer_vessel_mm": 350.0,
+  "tube_od_mm": 20.0,
+  "radial_gap_mm": 10.0,
+  "turn_pitch_mm": 40.0,
+  "n_turns": 5,
+  "rho": 998.2,
+  "n_stations_per_turn": 12,
+  "n_turns_export": 2,
+  "out_dir": "outputs/launcher_helical"
+}

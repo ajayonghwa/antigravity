@@ -142,17 +142,31 @@
 
 ---
 
+### 7.4 v1.0 실무 고도화 기능 (축대칭 3D DXF · 점성 감쇠 · 수중 평판 NAVMI · 모달 투영 · 통합 런처)
+* **축대칭 3D DXF 자동 파서 & CLI (`scripts/fsi_axi_from_dxf.py`)**: SpaceClaim 수직 전체 단면 DXF에서 외통 가로 중심($X_c = 50.0\text{ mm}$)을 회전축($r=0$)으로 자동 인식, 왼쪽 중복 코일 링 자동 제거, 3D 유체 총질량 보존 오차 상하 **`0.0908%`** · 횡방향 **`0.0430%`**, `mm-ton` 3D `MATRIX27` 역산 오차 **`0.0`**.
+* **좁은 간극 점성 감쇠 (`viscous_damping.py`)**: Chen–Wambsganss(1976) / Dong(1978) 스토크스·스퀴즈 감쇠 및 `MATRIX27`(`KEYOPT(3)=5`, `N·s/mm`) 출력 검증 완료.
+* **수중 평판 NAVMI (`submerged_plate.py`)**: 원형 고정판($R=200\text{ mm}, h=5\text{ mm}$, 벽 간극 $20\text{ mm}$) 수중 고유진동수 `305.6 Hz → 78.9 Hz` (`-74.2%`), 사각 단순지지판 `246.0 Hz → 123.6 Hz` (`-49.7%`).
+* **Dry→Wet 모달 투영 (`modal_projection.py`)**: 2관 다발 직접 Wet FEM 대비 오차 `< 0.5%` (0.1초 예측).
+* **통합 런처 (`scripts/fsi_run.py`) + 자동 사후 진단 (`diagnostics.py`) + JSON 템플릿 4종 (`examples/`)** 완비.
+
+![Axisymmetric 3D DXF Auto-Check](outputs/axi_dxf_demo/sample_axi_vessel_disk_coil_axi_dxf_check.png)
+
+---
+
 ## 8. 전체 자동 검증 테스트 요약
 
 ```text
-tests/test_phase1_analytical.py   : 7/7 PASS (Fritz, Bipolar, Chung-Chen, Dong 3D, Validity)
-tests/test_phase2_laplace2d.py    : 4/4 PASS (Circle, Square, Fritz <0.04%, Chung-Chen <0.13%, Rigid mass)
-tests/test_phase3_beam_fsi.py     : 3/3 PASS (Euler-Bernoulli exact, Mode splitting, Cross-load physics)
-tests/test_phase4_ansys_bridge.py : 5/5 PASS (MATRIX27 78-index, Roundtrip, Multibody, Pruning, Macro)
-tests/test_phase5_laplace3d.py    : 3/3 PASS (2D closed-lid limit, 3D Bessel <0.3%, Cantilever fluid cap)
-tests/test_helical_coil.py        : 3/3 PASS (Frenet frame, 3D rotation invariants, Meridional BEM)
-tests/test_dxf_pipeline.py        : 2/2 PASS (SpaceClaim DXF mm-ton/SI consistency, --target-bodies)
-tests/test_axisymmetric_3d.py     : 4/4 PASS (Sphere m=0/m=1, Disk, Concentric spheres, Disks+Dome)
----------------------------------------------------------------------------------------------
-TOTAL                             : 31/31 PASS
+tests/test_phase1_analytical.py          : 7/7 PASS (Fritz, Bipolar, Chung-Chen, Dong 3D, Validity)
+tests/test_phase2_laplace2d.py           : 4/4 PASS (Circle, Square, Fritz <0.04%, Chung-Chen <0.13%)
+tests/test_phase3_beam_fsi.py            : 3/3 PASS (Euler-Bernoulli exact, Mode splitting, Cross-load)
+tests/test_phase4_ansys_bridge.py        : 5/5 PASS (MATRIX27 78-index, Roundtrip, Multibody, Pruning)
+tests/test_phase5_laplace3d.py           : 3/3 PASS (2D closed-lid limit, 3D Bessel <0.3%, Cantilever)
+tests/test_helical_coil.py               : 3/3 PASS (Frenet frame, 3D rotation, Meridional BEM)
+tests/test_dxf_pipeline.py               : 2/2 PASS (SpaceClaim 2D DXF mm-ton/SI, --target-bodies)
+tests/test_axisymmetric_3d.py            : 4/4 PASS (Sphere m=0/m=1, Disk, Concentric spheres, Dome)
+tests/test_axi_dxf.py                    : 2/2 PASS (Auto-axis X_c=50mm, Mirror dedup, 3D mass <0.1%)
+tests/test_v1_modules.py                 : 3/3 PASS (Viscous damping, Plate NAVMI, Modal projection)
+tests/test_launcher_and_diagnostics.py   : 2/2 PASS (Auto-Diagnostics WARN/PASS, 4 JSON templates)
+---------------------------------------------------------------------------------------------------
+TOTAL                                    : 38/38 PASS
 ```
